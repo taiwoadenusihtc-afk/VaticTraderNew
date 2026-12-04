@@ -21,6 +21,20 @@ process.on('unhandledRejection', (reason) => {
 });
 
 const app = express();
+// Express 4 does not catch a rejected promise from an async handler, so a database error
+// inside one used to leave the request hanging until the client timed out. Every route
+// handler registered below is wrapped once here so such an error reaches the error
+// middleware at the end of this file and the caller gets a clean 500 immediately.
+const wrapAsync = (fn) => (req, res, next) => {
+  try { const r = fn(req, res, next); if (r && typeof r.catch === 'function') r.catch(next); } catch (e) { next(e); }
+};
+['get', 'post', 'put', 'patch', 'delete'].forEach((m) => {
+  const orig = app[m].bind(app);
+  app[m] = (...args) => {
+    if (m === 'get' && args.length === 1) return orig(...args); // app.get('setting')
+    return orig(...args.map((a) => (typeof a === 'function' && a.length < 4 ? wrapAsync(a) : a)));
+  };
+});
 // While the database is still coming up (first Render deploy can take a few
 // minutes), keep the port open so the platform sees a live service, answer
 // the health check honestly, and tell visitors to retry instead of crashing.
@@ -115,12 +129,20 @@ async function stripeRequest(method, urlPath, params, keyOverride) {
 // the HMAC-SHA256 of "timestamp.rawBody" with the webhook signing secret,
 // without this, anyone who finds the webhook URL could fake a "payment
 // succeeded" event and grant themselves a paid tier for free.
-function verifyStripeSignature(rawBody, sigHeader, secret) {
+function verifyStripeSignature(rawBody, sigHeader, secret, toleranceSec = 300) {
   if (!sigHeader) return false;
-  const parts = Object.fromEntries(sigHeader.split(',').map(p => p.split('=')));
-  if (!parts.t || !parts.v1) return false;
-  const expected = crypto.createHmac('sha256', secret).update(`${parts.t}.${rawBody}`).digest('hex');
-  try { return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(parts.v1)); } catch (e) { return false; }
+  let t = null; const v1 = [];
+  for (const part of String(sigHeader).split(',')) {
+    const k = part.indexOf('='); if (k < 0) continue;
+    const name = part.slice(0, k).trim(), val = part.slice(k + 1).trim();
+    if (name === 't') t = val; else if (name === 'v1') v1.push(val);
+  }
+  if (!t || !v1.length) return false;
+  // Reject old timestamps so a captured valid request cannot be replayed later.
+  if (!(Math.abs(Date.now() / 1000 - Number(t)) <= toleranceSec)) return false;
+  const expected = Buffer.from(crypto.createHmac('sha256', secret).update(`${t}.${rawBody}`).digest('hex'));
+  // Stripe sends several v1 signatures while a signing secret is being rotated; any one may match.
+  return v1.some((v) => { const b = Buffer.from(v); return b.length === expected.length && crypto.timingSafeEqual(b, expected); });
 }
 
 // Registered before express.json() below: Stripe's signature check needs
@@ -137,8 +159,13 @@ app.post('/api/billing/webhook', express.raw({ type: 'application/json' }), asyn
   try { event = JSON.parse(rawBody); } catch (e) { return res.status(400).send('Invalid payload.'); }
   try {
     const obj = event.data && event.data.object;
-    if (event.type === 'checkout.session.completed' && obj.client_reference_id) {
-      const tier = (obj.metadata && obj.metadata.tier) || 'starter';
+    if (!obj) return res.status(400).send('Invalid payload.');
+    if ((event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') && obj.client_reference_id) {
+      // Delayed payment methods complete the session before the money arrives: only upgrade once it is paid
+      // (the async_payment_succeeded event repeats this branch when it does).
+      if (obj.payment_status && obj.payment_status !== 'paid' && obj.payment_status !== 'no_payment_required') return res.json({ received: true, pending: true });
+      const reqTier = obj.metadata && obj.metadata.tier;
+      const tier = ['starter', 'pro'].includes(reqTier) ? reqTier : 'starter';
       await pool.query('UPDATE users SET plan_tier=$1, stripe_customer_id=$2, stripe_subscription_id=$3, subscription_status=$4 WHERE username=$5',
         [tier, obj.customer, obj.subscription, 'active', obj.client_reference_id]);
     } else if (event.type === 'customer.subscription.updated') {
@@ -3615,6 +3642,7 @@ async function requireAuth(req, res, next) {
   const username = await getUserFromToken(token);
   if (!username) return res.status(401).json({ error: 'not authenticated' });
   req.username = username;
+  if (username === 'demo' && DEMO_BLOCKED.some(([m, re]) => m === req.method && re.test(req.path))) return res.status(403).json({ error: 'The shared demo account cannot do this. Create your own free account to connect a broker, add keys or change billing.' });
   const lastTouch = sessionTouch.get(token) || 0;
   if (Date.now() - lastTouch > 5 * 60000) { sessionTouch.set(token, Date.now()); pool.query('UPDATE sessions SET last_seen_at=now() WHERE token=$1', [token]).catch(() => {}); }
   next();
@@ -3734,13 +3762,12 @@ app.post('/api/billing/redeem', requireAuth, async (req, res) => {
   }
 });
 
-// Lets any signed-in user mint their own redemption code (e.g. to share
-// with a friend or a beta tester), reusing the exact same redemption
-// mechanism above, not a separate, unaudited path to a paid tier.
+// Lets an admin mint redemption codes (e.g. for a beta tester), reusing the exact same
+// redemption mechanism above, not a separate, unaudited path to a paid tier.
 function generateCodeString() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O/1/I, easy to read aloud
   let s = '';
-  for (let i = 0; i < 10; i++) s += chars[Math.floor(Math.random() * chars.length)];
+  for (let i = 0; i < 10; i++) s += chars[crypto.randomInt(chars.length)];
   return s;
 }
 app.post('/api/billing/generate-code', requireAuth, requireAdmin, async (req, res) => {
@@ -3961,6 +3988,16 @@ app.post('/api/community/credit-creator', requireAuth, async (req, res) => {
 });
 
 const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
+const RESERVED_USERNAMES = new Set(['__proto__', 'constructor', 'prototype', 'admin', 'administrator', 'root', 'support', 'vatictrader', 'system']);
+const DEMO_PASSWORD = 'demopass123'; // same value the app's demo bootstrap uses; the account is shared and public by design
+// The demo account is shared by every visitor, so anything that attaches a personal secret, money or
+// real-trading capability to it must be refused: another visitor would inherit it.
+const DEMO_BLOCKED = [
+  ['POST', /^\/api\/broker\/[^/]+\/(connect|test-order)$/], ['POST', /^\/api\/live\/deploy$/],
+  ['PUT', /^\/api\/ai\/config$/], ['DELETE', /^\/api\/ai\/config$/], ['POST', /^\/api\/ai\/config\/test$/],
+  ['POST', /^\/api\/auth\/2fa\/(setup|enable|disable)$/],
+  ['POST', /^\/api\/billing\/(checkout|redeem|generate-code)$/], ['GET', /^\/api\/billing\/portal$/],
+];
 
 // ------------------------------------------------------------------ auth
 // ---- sign-in throttling (in memory, per server instance) ----
@@ -3984,6 +4021,9 @@ app.post('/api/auth/register', async (req, res) => {
     const username = String(req.body.username || '').trim().toLowerCase();
     const password = String(req.body.password || '');
     if (!USERNAME_RE.test(username)) return res.status(400).json({ error: 'invalid username' });
+    if (RESERVED_USERNAMES.has(username)) return res.status(400).json({ error: 'That username is reserved.' });
+    // The shared demo account is bootstrapped by the app with a fixed password; nobody else may claim the name first.
+    if (username === 'demo' && password !== DEMO_PASSWORD) return res.status(400).json({ error: 'That username is reserved.' });
     if (password.length < 6) return res.status(400).json({ error: 'password too short' });
     if (password.length > 200) return res.status(400).json({ error: 'password too long' });
     { const ip = clientIp(req), now = Date.now(), h = regHits.get(ip) || { n: 0, exp: now + 3600000 }; if (h.exp < now) { h.n = 0; h.exp = now + 3600000; } if (++h.n > REGISTER_PER_HOUR) return res.status(429).json({ error: 'Too many sign-ups from this network. Try again later.' }); regHits.set(ip, h); }
@@ -4345,55 +4385,9 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
-// ----------------------------------------------------- broker: Alpaca (real)
-// This is a genuine integration with Alpaca's real Trading API, defaults to
-// their paper-trading environment (https://paper-api.alpaca.markets), which
-// is free, uses simulated money, and is explicitly designed by Alpaca for
-// exactly this kind of algo-trading development use case. Nothing here
-// places real-money trades unless someone deliberately points baseUrl at
-// Alpaca's live API domain with live credentials, which the app's UI never does.
-app.get('/api/broker/alpaca/positions', requireAuth, async (req, res) => {
-  try {
-    const r = await pool.query('SELECT api_key_id, api_secret_enc, base_url FROM broker_credentials WHERE username=$1 AND broker=$2', [req.username, 'alpaca']);
-    if (!r.rows.length) return res.status(404).json({ error: 'Alpaca is not connected for this account.' });
-    const { api_key_id, api_secret_enc, base_url } = r.rows[0];
-    const apiSecretKey = decryptSecret(api_secret_enc);
-    const alpacaRes = await alpacaRequest(base_url, api_key_id, apiSecretKey, '/v2/positions');
-    if (!alpacaRes.ok) return res.status(502).json({ error: 'Could not fetch positions from Alpaca.' });
-    const positions = await alpacaRes.json();
-    res.json({ positions });
-  } catch (e) {
-    console.error('alpaca positions error:', e.message);
-    res.status(500).json({ error: 'server error' });
-  }
-});
-
-app.post('/api/broker/alpaca/order', requireAuth, async (req, res) => {
-  const { symbol, qty, side, type, time_in_force } = req.body;
-  if (!symbol || !qty || !side) return res.status(400).json({ error: 'symbol, qty and side are required' });
-  try {
-    const r = await pool.query('SELECT api_key_id, api_secret_enc, base_url FROM broker_credentials WHERE username=$1 AND broker=$2', [req.username, 'alpaca']);
-    if (!r.rows.length) return res.status(404).json({ error: 'Alpaca is not connected for this account.' });
-    const { api_key_id, api_secret_enc, base_url } = r.rows[0];
-    const apiSecretKey = decryptSecret(api_secret_enc);
-    const orderBody = {
-      symbol: String(symbol).toUpperCase(),
-      qty: String(qty),
-      side: side === 'sell' ? 'sell' : 'buy',
-      type: type || 'market',
-      time_in_force: time_in_force || 'day',
-    };
-    const alpacaRes = await alpacaRequest(base_url, api_key_id, apiSecretKey, '/v2/orders', {
-      method: 'POST', body: JSON.stringify(orderBody),
-    });
-    const data = await alpacaRes.json().catch(() => ({}));
-    if (!alpacaRes.ok) return res.status(400).json({ error: data.message || 'Alpaca rejected this order.', detail: data });
-    res.json({ order: data });
-  } catch (e) {
-    console.error('alpaca order error:', e.message);
-    res.status(500).json({ error: 'server error' });
-  }
-});
+// The old hardcoded Alpaca routes (GET /api/broker/alpaca/positions and POST /api/broker/alpaca/order)
+// were removed: they predate the adapter framework below, nothing called them, and the order route
+// bypassed the server-side risk guard. Orders now go only through the guarded paths.
 
 // =========================================================================
 // GENERIC BROKER ADAPTER FRAMEWORK
@@ -5352,6 +5346,13 @@ app.get('/api/strategy-index', requireAuth, async (req, res) => {
 app.get('*', (req, res) => {
   if (req.path.startsWith('/api/')) return res.status(404).json({ error: 'not found' });
   res.sendFile(path.join(__dirname, '..', 'public', 'index.html'));
+});
+// Final error handler: never leaks a stack trace, and always answers the request.
+app.use((err, req, res, next) => {
+  const status = err && Number.isInteger(err.status || err.statusCode) && (err.status || err.statusCode) >= 400 && (err.status || err.statusCode) < 500 ? (err.status || err.statusCode) : 500;
+  console.error('request error:', req.method, req.path, err && err.message);
+  if (res.headersSent) return; // response already sent: just log (above); do not tear down the connection
+  res.status(status).json({ error: status === 413 ? 'Request too large.' : status >= 500 ? 'server error' : 'Bad request.' });
 });
 
 // --------------------------------------------------------- schema + start

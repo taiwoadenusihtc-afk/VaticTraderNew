@@ -2880,7 +2880,7 @@ const State = {
   feedTab: 'following',
   lang: (function () { try { return localStorage.getItem('vtLang') === 'ar' ? 'ar' : 'en'; } catch (e) { return 'en'; } })(),
   theme: (function () { try { return localStorage.getItem('vtTheme') === 'light' ? 'light' : 'dark'; } catch (e) { return 'dark'; } })(),
-  aiAvailable: false, aiLogicCheckResult: null, aiGenUsedRealAi: false, isAdmin: false, adminCodes: null, codeExportStrategyId: null, learningTab: 'concepts',
+  aiAvailable: false, aiLogicCheckResult: null, aiLogicCheckSig: null, aiGenUsedRealAi: false, isAdmin: false, adminCodes: null, codeExportStrategyId: null, learningTab: 'concepts',
   portfolioAgentSuggestions: null, portfolioAgentMeta: null, portfolioAgentLoading: false,
   builderViewMode: 'flow', // 'flow' | 'form'
   flowPositions: null, // node id -> {x,y}, reset per strategy edit session
@@ -2931,8 +2931,6 @@ const State = {
   firstRun: null,
   tplShowAll: false,
   mcCache: {},
-  optimizeGoal: 'totalReturn',
-  optimizeCache: {},
 };
 
 function toast(msg, type) {
@@ -4262,57 +4260,6 @@ function parseStrategyDescription(text) {
    search over the model's parameter space, it is NOT market data optimization,
    and a parameter set that wins here can still be overfit to this one simulation,
    which is why results point back to Monte Carlo for a robustness check. */
-function candidatesAround(value, factors, min, max) {
-  const set = new Set();
-  factors.forEach(f => { let v = Math.round(value * f * 100) / 100; v = Math.max(min, Math.min(max, v)); set.add(v); });
-  return Array.from(set).sort((a, b) => a - b);
-}
-function optimizeObjectiveScore(bt, goal) {
-  if (goal === 'maxDrawdown') return -bt.maxDrawdown;
-  if (goal === 'winRate') return bt.winRate;
-  if (goal === 'sharpe') return bt.sharpe;
-  // Cap the return objective's influence past a realistic ceiling, beyond ~300%
-  // simulated total return over 100+ compounding trades, differences are just
-  // compounding-math artifacts, not a meaningfully "better" parameter set. A small
-  // Sharpe tiebreaker keeps ranking sensible among capped ties.
-  return Math.min(bt.totalReturn, 300) + bt.sharpe * 0.01;
-}
-const OPTIMIZE_GOAL_LABELS = { totalReturn: 'Total return', maxDrawdown: 'Max drawdown', winRate: 'Win rate', sharpe: 'Sharpe ratio' };
-const OPTIMIZE_METRIC_KEY = { totalReturn: 'totalReturn', maxDrawdown: 'maxDrawdown', winRate: 'winRate', sharpe: 'sharpe' };
-function optimizeStrategy(strat, goal) {
-  const tpCandidates = candidatesAround(strat.takeProfit || 1.5, [0.7, 1, 1.4, 2], 0.3, 6);
-  const slCandidates = candidatesAround(strat.stopLoss || 0.8, [0.7, 1, 1.4, 2], 0.2, 4);
-  const sizeCandidates = [1, 1.5, 2, 3];
-  const firstCond = strat.entryConditions[0];
-  const ind = indicatorById(firstCond.indicator);
-  let valueCandidates = [firstCond.value];
-  if (!ind.novalue) {
-    if (firstCond.indicator === 'rsi') valueCandidates = ['25', '30', '35', '65', '70'];
-    else if (firstCond.indicator === 'breakout') valueCandidates = ['15', '20', '25', '30', '40'];
-    else if (firstCond.indicator === 'volume') valueCandidates = ['120', '140', '160', '180', '200'];
-    else if (firstCond.indicator === 'sma_cross' || firstCond.indicator === 'ema_cross') valueCandidates = ['5/15', '9/21', '12/26', '20/50', '10/30'];
-  }
-  const allResults = [];
-  let combosTried = 0;
-  tpCandidates.forEach(tp => {
-    slCandidates.forEach(sl => {
-      sizeCandidates.forEach(size => {
-        valueCandidates.forEach(val => {
-          combosTried++;
-          const candidate = JSON.parse(JSON.stringify(strat));
-          candidate.takeProfit = tp; candidate.stopLoss = sl; candidate.positionSizePct = size;
-          if (candidate.entryConditions[0]) candidate.entryConditions[0].value = val;
-          const bt = runBacktest(candidate);
-          allResults.push({ tp, sl, size, val, bt, score: optimizeObjectiveScore(bt, goal) });
-        });
-      });
-    });
-  });
-  allResults.sort((a, b) => b.score - a.score);
-  return { goal, combosTried, top: allResults.slice(0, 5) };
-}
-
-
 /* =============================== ROBUSTNESS SCORE ===============================
    One 0-100 number for "how fragile is this backtest", built from four checks on real history:
    trade count, out-of-sample result (the most recent 30%), parameter stability (a grid of nearby settings) and
@@ -4438,8 +4385,9 @@ function renderRobustCard(ref, bt) {
       <div style="font-size:44px;font-weight:700;line-height:1;color:${robColor(r.score)};" class="mono">${r.score}<span style="font-size:16px;font-weight:400;" class="faint"> / 100</span></div>
       <div><span class="badge ${r.score >= 70 ? 'badge-long' : r.score >= 45 ? 'badge-info' : 'badge-short'}">${r.band}</span><div class="muted" style="font-size:12.5px;line-height:1.5;margin-top:4px;max-width:520px;">${r.score >= 70 ? 'Held up on every check we ran. That lowers the risk of a lucky backtest. It does not mean it will make money.' : r.score >= 45 ? 'Some checks passed and some did not. Look at the weakest line below before trusting it.' : 'This result is fragile. It may be mostly luck or too thin to rely on.'}</div></div>
     </div>
-    ${r.parts.map(p => `<div style="margin-bottom:8px;"><div style="display:flex;justify-content:space-between;font-size:12.5px;"><span>${esc(p.label)}</span><b class="mono" style="color:${p.score === null ? 'inherit' : robColor(p.score)}">${p.score === null ? 'N/A' : p.score}</b></div><div style="height:6px;border-radius:4px;background:rgba(148,163,184,.2);margin:3px 0;"><div style="height:100%;width:${p.score === null ? 0 : p.score}%;border-radius:4px;background:${p.score === null ? 'transparent' : robColor(p.score)};"></div></div><div class="faint" style="font-size:11.5px;line-height:1.45;">${esc(p.detail)}</div></div>`).join('')}
+    ${r.parts.map(p => `<div style="margin-bottom:8px;"><div style="display:flex;justify-content:space-between;font-size:12.5px;"><span>${esc(p.label)}</span><b class="mono" style="color:${p.score === null ? 'inherit' : robColor(p.score)}">${p.score === null ? 'N/A' : Math.round(p.score)}</b></div><div style="height:6px;border-radius:4px;background:rgba(148,163,184,.2);margin:3px 0;"><div style="height:100%;width:${p.score === null ? 0 : p.score}%;border-radius:4px;background:${p.score === null ? 'transparent' : robColor(p.score)};"></div></div><div class="faint" style="font-size:11.5px;line-height:1.45;">${esc(p.detail)}</div></div>`).join('')}
     ${r.caps.map(c => `<div class="v3-warn warn" style="margin-top:6px;">${icon('alertTriangle')}<span>${esc(c)}</span></div>`).join('')}
+    ${spec.tunedSig && spec.tunedSig === tunedSig(spec) ? `<div class="v3-warn warn" style="margin-top:6px;">${icon('alertTriangle')}<span>These settings were picked by searching ${spec.tunedCombos ? spec.tunedCombos + ' combinations' : 'many combinations'} of this same history. The search ranked them on the first 70% only, but you saw the recent 30% before choosing, so treat that part as a check, not a clean test. Run a demo trade before trusting them.</span></div>` : ''}
     ${robHeatHtml(r.grid)}
     <div class="faint" style="font-size:11px;line-height:1.5;margin-top:10px;">Weights: trades 20%, recent-data result 30%, stable settings 25%, higher costs 25%. Costs used: ${(r.rt).toFixed(2)}% per round trip. Past results do not predict future ones.</div>
   </div>`;
@@ -4664,6 +4612,7 @@ async function tuneStart(key) {
   render();
   if (res) toast('Tune finished. Check the hold-out column before applying anything.', 'ok'); else if (!stopped) toast('Tune could not run for this strategy.', 'err');
 }
+function tunedSig(st) { return JSON.stringify([Number(st.takeProfit), Number(st.stopLoss), (st.entryConditions || []).map(c => [c.indicator, c.value])]); }
 async function tuneApply(key, idx) {
   const tk = tuneState(key), r = tk.result; if (!r || !r.top[idx]) return;
   const vals = r.top[idx].vals; let st = null;
@@ -4674,11 +4623,12 @@ async function tuneApply(key, idx) {
   if (!st) return;
   tuneDims(st).forEach(d => { if (vals[d.id] !== undefined) d.set(st, vals[d.id]); });
   (st.entryConditions || []).forEach(c => { delete c._exprCache; });
+  st.tunedSig = tunedSig(st); st.tunedCombos = r.tried || null; // remembered so the robustness card can say these settings came from a search
   await loadRealBars(st.symbol, st.timeframe);
   if (!applyBacktest(st, st.id)) { toast(st.backtestError || 'No real price history is available for this instrument.', 'err'); return; }
   logActivity('backtest', `Applied tuned settings to "${st.name}"`);
   await saveUser();
-  if (State.optimizeCache) delete State.optimizeCache[st.id]; if (State.mcCache) delete State.mcCache[st.id];
+  if (State.mcCache) delete State.mcCache[st.id];
   State.user.hasOptimized = true; delete State.tune[key];
   State.modal = null; State.detailId = st.id; State.view = 'detail'; window.scrollTo(0, 0); render();
   toast('Tuned settings applied and backtest re-run. Run Monte Carlo and demo trade before trusting them.', 'ok'); checkAchievements();
@@ -9911,51 +9861,6 @@ function renderMonteCarloResult(mc) {
     <div class="hint" style="margin-top:10px;">Across ${mc.iterations} reshuffled orderings of the same trades, starting from $10,000: worst-case drawdown reached ${mc.ddP95}% at the 95th percentile, typical (median) drawdown was ${mc.ddP50}%.</div>
   </div>`;
 }
-function fmtReturnCompact(pct) {
-  if (Math.abs(pct) < 999) return fmtPct(pct);
-  const mult = 1 + pct / 100;
-  return '+' + Math.round(mult).toLocaleString() + '×';
-}
-function renderOptimizePanel(s) {
-  const bt = s.backtest;
-  if (!bt) return '';
-  const goal = State.optimizeGoal || 'totalReturn';
-  const cached = State.optimizeCache && State.optimizeCache[s.id];
-  return `<div class="panel panel-pad" style="margin-bottom:16px;">
-    <div class="panel-head"><h3>${icon('target')} Quick optimizer <span class="badge badge-dim" style="margin-left:6px;">One backtest, no hold-out</span></h3></div>
-    <div class="hint" style="margin-bottom:12px;">Searches take-profit, stop-loss, position size and this strategy's first condition threshold for the combination that scores best against your chosen goal, evaluated against the same real price history as your backtest.</div>
-    <div class="asset-pills" style="margin-bottom:12px;">
-      ${Object.keys(OPTIMIZE_GOAL_LABELS).map(k => `<button type="button" class="asset-pill ${goal === k ? 'on' : ''}" data-action="set-optimize-goal" data-goal="${k}">${esc(OPTIMIZE_GOAL_LABELS[k])}</button>`).join('')}
-    </div>
-    <button type="button" class="btn btn-primary btn-sm" data-action="run-optimize" data-id="${s.id}">${icon('target')} ${cached ? 'Re-run' : 'Run'} optimization</button>
-    ${cached ? renderOptimizeResults(s, cached) : ''}
-  </div>`;
-}
-function renderOptimizeResults(s, result) {
-  const metricKey = OPTIMIZE_METRIC_KEY[result.goal];
-  const top = result.top;
-  const extreme = top.length && Math.abs(top[0].bt.totalReturn) >= 999;
-  return `
-  <div class="optimize-results">
-    <div class="hint" style="margin:14px 0 10px;">Tried ${result.combosTried} parameter combinations against the same real price history.</div>
-    <div style="overflow-x:auto;">
-    <table class="trade-table">
-      <thead><tr><th>#</th><th>TP</th><th>SL</th><th>Size</th><th>Condition value</th><th>${esc(OPTIMIZE_GOAL_LABELS[result.goal])}</th><th>Return</th><th>Win rate</th><th>Max DD</th><th>Sharpe</th><th></th></tr></thead>
-      <tbody>
-      ${top.map((r, i) => `<tr>
-        <td class="mono">${i + 1}</td><td>${r.tp}%</td><td>${r.sl}%</td><td>${r.size}%</td><td class="mono">${esc(r.val || 'N/A')}</td>
-        <td style="color:var(--brand);font-weight:600;">${result.goal === 'maxDrawdown' ? '-' + r.bt.maxDrawdown + '%' : result.goal === 'winRate' ? r.bt.winRate + '%' : result.goal === 'sharpe' ? r.bt.sharpe : fmtReturnCompact(r.bt.totalReturn)}</td>
-        <td style="color:${r.bt.totalReturn >= 0 ? 'var(--long)' : 'var(--short)'}">${fmtReturnCompact(r.bt.totalReturn)}</td>
-        <td>${r.bt.winRate}%</td><td>-${r.bt.maxDrawdown}%</td><td>${r.bt.sharpe}</td>
-        <td>${i === 0 ? `<button class="btn btn-outline btn-sm" data-action="apply-optimized" data-id="${s.id}" data-idx="0">Apply</button>` : ''}</td>
-      </tr>`).join('')}
-      </tbody>
-    </table>
-    </div>
-    ${extreme ? `<div class="hint" style="margin-top:10px;color:var(--short);">That return figure is a compounding artifact of 100+ backtested trades stacked at this position size. Treat Sharpe, win rate and drawdown as the more meaningful comparison here.</div>` : ''}
-    <div class="hint" style="margin-top:10px;">Optimizing against one backtest can overfit to noise in that specific simulation. After applying, re-run <b>Monte Carlo</b> below to sanity-check the result holds up across reshuffled trade orders.</div>
-  </div>`;
-}
 function renderLiveAuditSection(s) {
   // Only meaningful for a strategy genuinely live on a broker that supports
   // real automated execution, showing WHY it hasn't fired yet (or that it
@@ -10078,7 +9983,6 @@ function renderDetail() {
   </div>
   ${v3BacktestHonesty(s, bt)}
   ${renderTunePanel(s)}
-  ${renderOptimizePanel(s)}
   ${v6StrategyTradesPanel(s)}
   ${renderRobustnessPanel(s)}
   ${bt.chartBars && bt.chartBars.length && bt.trades ? `
@@ -11216,6 +11120,23 @@ async function loadPortfolioAgent() {
     render();
   }
 }
+function logicCheckSig(d) { return JSON.stringify([d.symbol, d.timeframe, d.direction, d.entryConditions, d.takeProfit, d.stopLoss, d.positionSizePct]); }
+async function runLogicCheck() {
+  const d = State.draft;
+  if (!d || !Array.isArray(d.entryConditions) || !d.entryConditions.length) { toast('Add at least one entry condition first.', 'err'); return; }
+  if (!(await backendAvailable())) { toast('This needs the real backend running.', 'err'); return; }
+  const sig = logicCheckSig(d);
+  State.aiLogicCheckResult = 'loading'; State.aiLogicCheckSig = sig; render();
+  try {
+    const res = await fetch('/api/ai/check-strategy-logic', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, authHeaders()),
+      body: JSON.stringify({ symbol: d.symbol, timeframe: d.timeframe, direction: d.direction, entryConditions: d.entryConditions, takeProfit: d.takeProfit, stopLoss: d.stopLoss, positionSizePct: d.positionSizePct }) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { State.aiLogicCheckResult = 'error'; toast(data.error || 'Could not complete the AI logic check.', 'err'); }
+    else State.aiLogicCheckResult = Array.isArray(data.findings) ? data.findings : [];
+  } catch (e) { State.aiLogicCheckResult = 'error'; toast('Could not reach the server for the logic check.', 'err'); }
+  State.aiLogicCheckSig = sig;
+  render();
+}
 async function loadAdminCodes() {
   if (!(await backendAvailable())) { State.adminCodes = []; render(); return; }
   try {
@@ -11543,7 +11464,7 @@ function renderBuilder() {
         <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border-soft);">
           <button class="btn btn-outline btn-sm" data-action="check-strategy-logic">${icon('shield')} Check logic with AI</button>
           <span class="hint" style="margin-left:8px;">Checks this rule set for contradictions and structural issues only, never a market opinion.</span>
-          ${State.aiLogicCheckResult ? renderAiLogicResult(State.aiLogicCheckResult) : ''}
+          ${State.aiLogicCheckResult && State.aiLogicCheckSig === logicCheckSig(d) ? renderAiLogicResult(State.aiLogicCheckResult) : ''}
         </div>` : ''}
       </div>
 
@@ -12639,7 +12560,6 @@ function onDelegatedClick(e) {
     }
 
     case 'open-palette': openPalette(); break;
-    case 'show-shortcuts': openPalette('help'); break;
     case 'toggle-notif': {
       State.notifOpen = !State.notifOpen;
       render();
@@ -12661,7 +12581,7 @@ function onDelegatedClick(e) {
       saveUser(); render(); toast('Strategy duplicated.', 'ok');
       break;
     }
-    case 'tpl-screen-run': case 'scr-run': screenRun(); break;
+    case 'scr-run': screenRun(); break;
     case 'scr-stop': if (State.screen) State.screen.cancel = true; break;
     case 'scr-source': screenCfg().source = el.getAttribute('data-val') || 'templates'; screenPaint(); break;
     case 'scr-sort': { const k = el.getAttribute('data-key'), cur = State.screenSort || { key: 'verdict', dir: 1 }; State.screenSort = { key: k, dir: cur.key === k ? -cur.dir : (k === 'name' || k === 'verdict' || k === 'dd' ? 1 : -1) }; const r = document.getElementById('scr-results'); if (r) r.innerHTML = screenResultsInner(); break; }
@@ -12808,6 +12728,7 @@ function onDelegatedClick(e) {
     case 'set-theme': setTheme(el.getAttribute('data-theme')); break;
     case 'set-learning-tab': State.learningTab = el.getAttribute('data-tab'); render(); break;
     case 'run-portfolio-agent': loadPortfolioAgent(); break;
+    case 'check-strategy-logic': runLogicCheck(); break;
     case 'use-custom-ticker': {
       const input = document.getElementById('custom-ticker-input');
       const raw = input ? input.value.trim().toUpperCase() : '';
@@ -12879,41 +12800,6 @@ function onDelegatedClick(e) {
     case 'tb-wf': tuneBatchWf(); break;
     case 'tune-stop': tuneState(el.getAttribute('data-tkey')).cancel = true; break;
     case 'tune-apply': tuneApply(el.getAttribute('data-tkey'), parseInt(el.getAttribute('data-idx'), 10) || 0); break;
-    case 'set-optimize-goal': State.optimizeGoal = el.getAttribute('data-goal'); render(); break;
-    case 'run-optimize': {
-      const id = el.getAttribute('data-id');
-      const s = State.user.strategies.find(x => x.id === id);
-      if (!s || !s.backtest) break;
-      toast('Loading real market data…', 'info');
-      loadRealBars(s.symbol, s.timeframe).then(() => {
-        if (runBacktest(s).noData) { toast('Real price history is not available right now, so the optimizer cannot run.', 'err'); return; }
-        State.optimizeCache = State.optimizeCache || {};
-        State.optimizeCache[id] = optimizeStrategy(s, State.optimizeGoal || 'totalReturn');
-        render();
-        toast('Optimization complete.', 'ok');
-      });
-      break;
-    }
-    case 'apply-optimized': {
-      const id = el.getAttribute('data-id');
-      const idx = parseInt(el.getAttribute('data-idx'), 10) || 0;
-      const s = State.user.strategies.find(x => x.id === id);
-      const cached = State.optimizeCache && State.optimizeCache[id];
-      if (!s || !cached || !cached.top[idx]) break;
-      const r = cached.top[idx];
-      s.takeProfit = r.tp; s.stopLoss = r.sl; s.positionSizePct = r.size;
-      if (s.entryConditions[0]) s.entryConditions[0].value = r.val;
-      applyBacktest(s, s.id);
-      logActivity('backtest', `Applied optimized parameters to "${s.name}"`);
-      saveUser();
-      delete State.optimizeCache[id];
-      if (State.mcCache) delete State.mcCache[id];
-      State.user.hasOptimized = true;
-      render();
-      toast('Optimized parameters applied, backtest re-run.', 'ok');
-      checkAchievements();
-      break;
-    }
     case 'edit-strategy': {
       const s = State.user.strategies.find(x => x.id === el.getAttribute('data-id'));
       if (s) { State.draft = JSON.parse(JSON.stringify(s)); State.editingId = s.id; State.aiGenSummary = null; State.aiGenUsedRealAi = false; State.view = 'builder'; render(); }
@@ -12937,7 +12823,6 @@ function onDelegatedClick(e) {
       if (mode === 'live') { loadRiskStatus(); loadRealPortfolio(); loadBrokerHealth(); }
       render(); break;
     }
-    case 'golive-ack': if (State.modal && State.modal.type === 'golive') { State.modal.ack = !State.modal.ack; render(); } break;
     case 'golive-pick-broker': if (State.modal && State.modal.type === 'golive') { State.modal.brokerId = el.getAttribute('data-broker'); render(); } break;
     case 'golive-switch-demo': if (State.modal && State.modal.type === 'golive') { State.modal.mode = 'demo'; State.modal.ack = false; render(); } break;
     case 'golive-goto-broker': State.modal = null; State.view = 'broker'; if (State.waitlist === null) loadWaitlist(); render(); break;
@@ -12987,13 +12872,6 @@ function onDelegatedClick(e) {
       break;
     }
     case 'markets-filter': State.marketsFilter = el.getAttribute('data-val'); render(); break;
-    case 'set-asset-class': {
-      ensureDraft();
-      const group = SYMBOL_GROUPS.find(g => g.id === el.getAttribute('data-val'));
-      if (group && !group.symbols.includes(State.draft.symbol)) State.draft.symbol = group.symbols[0];
-      render();
-      break;
-    }
     case 'add-filter': { ensureDraft(); gateEnsure(State.draft); if (State.draft.filterConditions.length < 5) State.draft.filterConditions.push({ id: uid(), indicator: 'pricevssma', operator: 'is above', value: '' }); render(); break; }
     case 'remove-filter': { ensureDraft(); gateEnsure(State.draft); State.draft.filterConditions = State.draft.filterConditions.filter(c => c.id !== el.getAttribute('data-id')); render(); break; }
     case 'add-condition': ensureDraft(); State.draft.entryConditions.push({ id: uid(), indicator: 'rsi', operator: 'is below', value: '30', logic: 'AND' }); render(); break;
@@ -13018,14 +12896,10 @@ function onDelegatedClick(e) {
       toast('Loading real market data…', 'info');
       loadRealBars(target.symbol, target.timeframe, true).then(() => {
         const ok = applyBacktest(target, id);
-        if (id !== 'draft') { delete State.optimizeCache?.[id]; delete State.mcCache?.[id]; saveUser(); }
+        if (id !== 'draft') { delete State.mcCache?.[id]; saveUser(); }
         render();
         toast(ok ? 'Re-run on real market data.' : (target.backtestError || 'No real price history is available for this instrument.'), ok ? 'ok' : 'err');
       });
-      break;
-    }
-    case 'toggle-real-data': {
-      toast('Backtests always use real market data.', 'info');
       break;
     }
     case 'save-strategy': {

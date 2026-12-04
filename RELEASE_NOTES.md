@@ -1,3 +1,25 @@
+# v12.1: fixes from the code review
+
+Deploy: replace public/index.html and server/server.js. No schema change, no new packages.
+
+Broken features fixed
+- "Check logic with AI" in the builder now works: it sends the rule set to the existing AI route, shows Checking / the findings / an error state, and hides a result as soon as the conditions change.
+- Five handlers nothing could trigger were removed (show-shortcuts, tpl-screen-run, golive-ack, set-asset-class, toggle-real-data). Shortcuts help still opens with "?" and the go-live confirmation is still the typed GO LIVE.
+
+Logic and design flaws fixed
+- Quick optimizer removed. It searched the whole history with no hold-out and could lift the robustness score (81 to 91) on overfitted settings. Tune does the same job ranking on the first 70% and showing the last 30%. Applying tuned settings now adds a warning on the robustness card ("picked by searching N combinations"), shown only while the settings still equal the tuned ones.
+- Requests no longer hang when the database errors: every route handler is wrapped, and a final error handler answers 500 (400 for bad JSON, 413 for oversize) with no stack trace. Measured with the database stopped: old server no reply after 6 s, new server 500 in 4 ms.
+- Removed the legacy POST /api/broker/alpaca/order and GET /api/broker/alpaca/positions routes. They bypassed the server risk guard and nothing called them.
+- Stripe webhook: rejects signatures older than 5 minutes, accepts any of several v1 signatures (secret rotation), upgrades a plan only once payment_status is paid (and on async_payment_succeeded), and only accepts the tiers starter and pro.
+- Shared demo account: the name "demo" can only be registered with the app's own bootstrap password, and the demo account can no longer connect a broker, deploy live, save AI keys, set up 2FA or touch billing (another visitor would inherit them). Reserved usernames: admin, root, support, system, vatictrader, __proto__, constructor, prototype.
+- Redemption codes use crypto.randomInt; the comment now says admin-only, matching the route.
+
+Not changed in this release (still open from the review)
+- Stored XSS through the avatar colour in community entries (renderAvatarBit) and the founder code seeded in schema.sql. Both need a decision to go ahead; see the review.
+- Dead code (11 functions), 110 unused CSS classes, the 3.9 MB of inline media, security headers.
+
+Correction to the earlier review: live pause and resume are wired in the UI (the client builds that URL dynamically), and Permissions-Policy is set.
+
 # Release: close fix, real-data Following, aligned pages
 
 Deploy: replace public/index.html, server/server.js, server/fast_stream.js, server/schema.sql;
@@ -58,3 +80,4 @@ add public/vatictrader-overview.mp4 and public/overview-poster.jpg (the old ad f
 - **Describe-first first run (about five minutes):** a new account's Home is a "Describe a strategy in plain English" box with example chips. Flow: describe, review, "Save and backtest on real data", then "Practise with pretend money". Practice no longer requires a connected broker (live still does). Setup checklist reordered: describe, backtest, practise, then broker.
 - **Curated Ready-made list:** opens with 8 starter picks; "Browse all 830" or any search/filter shows the full library.
 - No server or schema change in v12 (server.js and schema.sql are as in v11).
+- Fix (v12.1): robustness card part scores are now rounded for display (the trade-count line could show a long decimal).
