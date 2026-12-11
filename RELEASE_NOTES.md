@@ -1,3 +1,52 @@
+# v12.3: full app check
+
+Deploy: replace public/index.html and server/server.js. No schema change, no new packages.
+
+Checked: syntax and lint (client and server), every view in a real browser on desktop and phone, the main journey against a real Postgres (sign up, template, backtest, save, paper deploy, tune, robustness, publish, log out and in), 23 + 7 + 19 + 9 + 8 server test cases, 9 indicators against an independent reference, and the backtest's own bookkeeping on all 767 templates (27,094 simulated trades).
+
+Fixed
+- ADX was one bar late. Every other indicator matched the reference to machine precision; ADX matched exactly once shifted by one bar, so any rule using ADX (trend filters in many templates, live signals on the server) reacted a bar behind the standard definition. Fixed on the client and in server.js, and the server's copy now equals the client's. Backtests and live signals that use ADX will shift slightly.
+- A failed login cleared the username box. The username (and on sign-up, name and email) now stays; the password is still cleared.
+- Phones opened the builder on the drag canvas, which is mostly empty at that width with a node cut off. Screens under 700 px now start on the Form view; the Visual flow tab is still there.
+- Mobile builder: the "Change instrument" button was clipped at the right edge and the custom-ticker box was cut off. Both now wrap.
+- tests/guard.js: a mid-test settings call dropped the losing-streak limit, so the streak checks could never pass. The test now keeps the limit (19 of 19 pass). The app was right; the test was stale.
+
+Verified, no change needed
+- Totals, equity, win rate, drawdown, trade order, prices inside the data range and trade direction reconcile on all 767 templates.
+- Close-position, risk guard, safety gates, fast mode and the streak halt all pass against a real database.
+- No broken images or missing files; no page-level sideways scroll on a 390 px phone.
+
+Not covered
+- Real price data, brokers and Stripe were not available offline. Backtests ran on synthetic prices served through the real client and server path.
+- server/brokers_ext.js is still not in this package (the server needs it to start; real deployments have it). I tested with an empty stand-in.
+- Still open from the code review: stored XSS (avatar colour in community), founder code seeded in schema.sql, security headers, dead code, 3.9 MB inline media.
+- Offline fallback login (used only when the backend is unreachable) compares a plain-text password kept in the browser. Worth removing once you are sure the backend is always present.
+- tests/gate_event.js needs MACRO_EVENTS_JSON set to a "Test FOMC" event dated today. tests/close.js and guard.js need ENCRYPTION_KEY. Run the suites one at a time: they share one mock-broker port.
+
+# v12.2: ready-made strategy library review
+
+Deploy: replace public/index.html only. No server or schema change.
+
+Library: 830 templates reviewed, 767 kept (US 315, UK 93, Forex 185, Crypto 153, Other 21; 574 long, 193 short, 0 both). Every one runs through the backtest on three synthetic regimes without error.
+
+What was wrong and is fixed
+- 23 templates were set to "both" directions and described as trading either way. The backtester and live deploy treat "both" as long-only, so they now say long.
+- Names and blurbs that promised logic the rules do not contain were renamed to match (Monday/Tuesday, opening range, London open, squeeze, RBA, carry, "fade" on a short-below-VWAP). "EUR/GBP Range Fade" is now a real short.
+- Two forex templates used volume or VWAP. Spot forex has no volume, so they could never fire. Volume conditions removed.
+- A "pullback in an uptrend" family (about 70 templates) required RSI below 35 while price was above the 20-EMA, which almost never happens together. The trend filter is now price above the 100-EMA, with thresholds that do occur.
+- 63 templates could not beat default costs (target at or below the round-trip cost, mostly 1-minute crypto and UK scalps) and were removed. A load-time check now drops any template whose round-trip cost is half or more of its target, or whose breakeven win rate is above 70%.
+- 5 deliberately weak examples (for instance the HK50 one whose blurb says it backtests poorly) were removed from a "ready-made" list.
+- Notes added: VWAP here is a 20-bar rolling VWAP, not session VWAP; UK share purchases attract 0.5% stamp duty that default costs omit (spread bets and CFDs are exempt); Gulf templates (QNB, Emaar, NBK, AUB) say real price history is not connected yet, so a backtest reports no data.
+
+Engine change to flag (affects user strategies, not only templates)
+- The backtest used a fixed 60-bar time exit. Strategies with a trailing stop now get 250 bars, so long trend trades are no longer cut short. Backtests of any user strategy with a trailing stop can therefore change. Example on the same synthetic series: SPY Golden Cross 50/200 return 2.6 to 5.0, AAPL Turtle 55-Day Breakout 38.1 to 42.9. The server bracket orders have no time cap, so live behaviour already matched the longer hold.
+
+Not verified
+- No real market data was available offline. "Solid" here means mechanically sound, cost-viable and honestly labelled. It does not mean profitable. Real-data backtests in the app remain the test.
+- Gulf-listed symbols cannot be backtested until a Gulf feed exists.
+- Still named in the demo seed: "Monday Reversion → Tuesday" (about line 3205), left as is.
+- Two templates trade very rarely in tests: "AAPL Volume Climax Reversal Scalp (Long)" and "SPY Trend Pullback 30m (Short)".
+
 # v12.1: fixes from the code review
 
 Deploy: replace public/index.html and server/server.js. No schema change, no new packages.

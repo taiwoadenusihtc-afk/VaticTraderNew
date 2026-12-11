@@ -30,10 +30,15 @@ const srv = http.createServer((req, res) => {
       let b = bars(m[1]); if (u.searchParams.get('sort') === 'desc') b = b.reverse();
       return send(200, { bars: b.slice(0, parseInt(u.searchParams.get('limit') || '1000', 10)) });
     }
+    if (p === '/v2/orders:by_client_order_id') { const c = u.searchParams.get('client_order_id'); const o = S.orders.find(x => x.client_order_id === c); return o ? send(200, { id: o.id, status: 'filled', side: o.side, qty: o.qty, filled_qty: o.qty, filled_avg_price: String(o.fill), client_order_id: c }) : send(404, { message: 'order not found' }); }
+    if (p === '/v2/positions' && req.method === 'GET') return send(200, Object.values(S.positions));
+    if (p === '/ctl/flaky') { S.flaky = true; return send(200, {}); }
     if (p === '/v2/orders' && req.method === 'POST') {
-      const o = JSON.parse(body); const id = 'ord-' + (S.seq++); const px = S.price[o.symbol];
+      const o = JSON.parse(body);
+      if (o.client_order_id && S.orders.some(x => x.client_order_id === o.client_order_id)) return send(422, { message: 'client_order_id must be unique' }); const id = 'ord-' + (S.seq++); const px = S.price[o.symbol];
       S.orders.push({ id, ...o, fill: px }); S.positions[o.symbol] = { symbol: o.symbol, qty: o.qty, side: o.side, avg_entry_price: String(px), current_price: String(px) };
       if (o.order_class === 'bracket' && S.holdQty) { const l1 = 'leg-' + (S.seq++), l2 = 'leg-' + (S.seq++); S.open.push({ id, symbol: o.symbol, status: 'filled_parent', legs: [{ id: l1, symbol: o.symbol, status: 'new' }, { id: l2, symbol: o.symbol, status: 'new' }] }); }
+      if (S.flaky) { S.flaky = false; return send(500, { message: 'upstream error' }); }
       return send(200, { id, status: 'accepted' });
     }
     if (p === '/v2/orders' && u.searchParams.get('status') === 'open') { const sy = u.searchParams.get('symbols'); return send(200, S.open.filter(o => !sy || o.symbol === sy)); }

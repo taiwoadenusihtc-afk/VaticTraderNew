@@ -499,11 +499,11 @@ function computeADX(bars, period) {
   // `period` DX values, then recursively smoothed like ATR/RSI above.
   if (dxSeries.length < period) return out;
   let adx = dxSeries.slice(0, period).reduce((a, b) => a + b, 0) / period;
-  const firstAdxIdx = period + period;
+  const firstAdxIdx = period * 2 - 1; // first ADX value sits on the bar that completes the first `period` DX readings
   out[firstAdxIdx] = adx;
   for (let k = period; k < dxSeries.length; k++) {
     adx = (adx * (period - 1) + dxSeries[k]) / period;
-    const barIdx = period + k + 1;
+    const barIdx = period + k;
     if (barIdx < n) out[barIdx] = adx;
   }
   return out;

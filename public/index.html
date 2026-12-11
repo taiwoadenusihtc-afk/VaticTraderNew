@@ -987,7 +987,7 @@ h1,h2,h3,h4{font-family:var(--font-display);font-weight:600;margin:0;letter-spac
 .asset-pill.on{background:var(--brand-bg);color:var(--brand);border-color:var(--brand-dim);}
 .asset-tag{font-family:var(--font-mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;padding:2px 7px;border-radius:4px;background:var(--panel-alt);color:var(--text-faint);border:1px solid var(--border);}
 
-.instrument-chip{display:flex;align-items:center;gap:10px;background:var(--bg-elevated);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px;}
+.instrument-chip{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;background:var(--bg-elevated);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px;}
 .instrument-chip b{font-size:14px;}
 
 .market-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;}
@@ -2411,47 +2411,47 @@ const COMMUNITY_PERSONAS = [
 ];
 
 const TEMPLATES = [
-  { name: 'Monday Reversion → Tuesday', symbol: 'EUR/USD', timeframe: '1H', direction: 'long',
-    entryConditions: [{ indicator: 'rsi', operator: 'is below', value: '28' }, { indicator: 'volume', operator: 'is above average by', value: '140' }],
+  { name: 'EUR/USD Oversold Reversal', symbol: 'EUR/USD', timeframe: '1H', direction: 'long',
+    entryConditions: [{ indicator: 'rsi', operator: 'is below', value: '28' }, { indicator: 'stochastic', operator: 'is below', value: '20' }],
     takeProfit: 1.4, stopLoss: 0.8, positionSizePct: 2, trailingStop: false,
-    blurb: 'Waits for an oversold, high-volume Monday sell-off and looks to catch the Tuesday rebound.' },
-  { name: 'NVDA Opening Breakout', symbol: 'NVDA', timeframe: '5m', direction: 'long',
+    blurb: 'Buys an oversold hourly dip in EUR/USD when RSI and the stochastic both agree, aiming for a rebound.' },
+  { name: 'NVDA Intraday Breakout', symbol: 'NVDA', timeframe: '5m', direction: 'long',
     entryConditions: [{ indicator: 'breakout', operator: 'breaks above N-bar high', value: '20' }, { indicator: 'volume', operator: 'is above average by', value: '160' }],
     takeProfit: 1.0, stopLoss: 0.5, positionSizePct: 1.5, trailingStop: true,
-    blurb: 'Trades the first 20-bar high breakout after the open, filtered by a volume surge.' },
-  { name: 'BTC MACD Momentum', symbol: 'BTC/USD', timeframe: '15m', direction: 'both',
+    blurb: 'Buys a break above the 20-bar high on a volume surge, on 5-minute candles.' },
+  { name: 'BTC MACD Momentum', symbol: 'BTC/USD', timeframe: '15m', direction: 'long',
     entryConditions: [{ indicator: 'macd', operator: 'crosses above signal', value: '' }],
     takeProfit: 2.2, stopLoss: 1.1, positionSizePct: 2, trailingStop: true,
-    blurb: 'Follows MACD signal-line crossovers in either direction on 15-minute Bitcoin candles.' },
-  { name: 'Gold VWAP Fade', symbol: 'XAU/USD', timeframe: '30m', direction: 'short',
+    blurb: 'Buys MACD signal-line crossovers on 15-minute Bitcoin candles.' },
+  { name: 'Gold VWAP Breakdown Short', symbol: 'XAU/USD', timeframe: '30m', direction: 'short',
     entryConditions: [{ indicator: 'vwap', operator: 'price crosses below', value: '' }],
     takeProfit: 1.6, stopLoss: 1.0, positionSizePct: 1.5, trailingStop: false,
-    blurb: 'Fades pushes back below VWAP on gold, looking for short-term mean reversion.' },
-  { name: 'SPY EMA Trend Cross', symbol: 'SPY', timeframe: '1H', direction: 'both',
+    blurb: 'Sells when gold drops below its 20-bar VWAP, following the move down.' },
+  { name: 'SPY EMA Trend Cross', symbol: 'SPY', timeframe: '1H', direction: 'long',
     entryConditions: [{ indicator: 'ema_cross', operator: 'fast crosses above slow', value: '12/26' }],
     takeProfit: 1.8, stopLoss: 1.2, positionSizePct: 2.5, trailingStop: true,
-    blurb: 'A classic fast/slow EMA trend-following crossover on the S&P 500 ETF.' },
-  { name: 'TSLA Bollinger Squeeze', symbol: 'TSLA', timeframe: '15m', direction: 'both',
+    blurb: 'A classic fast/slow EMA trend-following crossover on the S&P 500 ETF, long side.' },
+  { name: 'TSLA Bollinger Breakout', symbol: 'TSLA', timeframe: '15m', direction: 'long',
     entryConditions: [{ indicator: 'bbands', operator: 'price breaks upper band', value: '' }],
     takeProfit: 1.3, stopLoss: 0.9, positionSizePct: 1.5, trailingStop: false,
-    blurb: 'Enters on Bollinger Band breakouts after a volatility squeeze on Tesla.' },
-  { name: 'London Open Momentum', symbol: 'GBP/USD', timeframe: '15m', direction: 'long',
-    entryConditions: [{ indicator: 'breakout', operator: 'breaks above N-bar high', value: '12' }, { indicator: 'volume', operator: 'is above average by', value: '130' }],
+    blurb: 'Buys a close above the upper Bollinger Band on 15-minute Tesla candles.' },
+  { name: 'GBP/USD Intraday Breakout', symbol: 'GBP/USD', timeframe: '15m', direction: 'long',
+    entryConditions: [{ indicator: 'breakout', operator: 'breaks above N-bar high', value: '12' }, { indicator: 'adx', operator: 'is above', value: '20' }],
     takeProfit: 1.2, stopLoss: 0.7, positionSizePct: 2, trailingStop: true,
-    blurb: 'Catches the volatility burst as London trading desks come online.' },
-  { name: 'HSBC Support Reversal', symbol: 'HSBA.L', timeframe: '1H', direction: 'long',
+    blurb: 'Buys a break above the 12-bar high when ADX shows a trend. Spot forex has no volume data, so no volume filter is used.' },
+  { name: 'HSBC Oversold Dip', symbol: 'HSBA.L', timeframe: '1H', direction: 'long',
     entryConditions: [{ indicator: 'bbands', operator: 'price breaks lower band', value: '' }, { indicator: 'rsi', operator: 'is below', value: '32' }],
     takeProfit: 1.5, stopLoss: 1.0, positionSizePct: 2, trailingStop: false,
     blurb: 'Buys oversold dips back to the lower Bollinger Band on HSBC.' },
-  { name: 'Gulf Banks Trend Cross', symbol: 'QNBK.QA', timeframe: '4H', direction: 'both',
+  { name: 'Gulf Banks Trend Cross', symbol: 'QNBK.QA', timeframe: '4H', direction: 'long',
     entryConditions: [{ indicator: 'ema_cross', operator: 'fast crosses above slow', value: '9/21' }],
     takeProfit: 2.0, stopLoss: 1.3, positionSizePct: 2, trailingStop: true,
-    blurb: 'Trend-follows QNB Group with a fast/slow EMA cross on the 4-hour chart.' },
+    blurb: 'Buys a fast/slow EMA cross on QNB Group on the 4-hour chart. Real price history for this market needs a Gulf data feed that is not connected yet, so a backtest will say no data is available.' },
   { name: 'Aramco Steady Climber', symbol: '2222.SR', timeframe: '1D', direction: 'long',
     entryConditions: [{ indicator: 'sma_cross', operator: 'fast crosses above slow', value: '20/50' }],
     takeProfit: 2.5, stopLoss: 1.6, positionSizePct: 2.5, trailingStop: true,
-    blurb: 'A patient daily-chart trend follower for Saudi Aramco using an SMA cross.' },
-  { name: 'ETH Range Scalper', symbol: 'ETH/USD', timeframe: '5m', direction: 'both',
+    blurb: 'A daily-chart trend follower for Saudi Aramco using a 20/50 SMA cross and a trailing stop.' },
+  { name: 'ETH Oversold Scalp', symbol: 'ETH/USD', timeframe: '5m', direction: 'long',
     entryConditions: [{ indicator: 'rsi', operator: 'is below', value: '25' }],
     takeProfit: 0.8, stopLoss: 0.4, positionSizePct: 1.5, trailingStop: false,
     blurb: 'Quick mean-reversion scalps on Ethereum when RSI signals short-term oversold.' },
@@ -2459,10 +2459,10 @@ const TEMPLATES = [
     entryConditions: [{ indicator: 'breakout', operator: 'breaks above N-bar high', value: '24' }, { indicator: 'macd', operator: 'crosses above signal', value: '' }],
     takeProfit: 1.9, stopLoss: 1.1, positionSizePct: 2, trailingStop: true,
     blurb: 'Rides Nasdaq 100 breakouts confirmed by a fresh MACD crossover.' },
-  { name: 'Silver Momentum Swing', symbol: 'XAG/USD', timeframe: '1H', direction: 'both',
+  { name: 'Silver Momentum Swing', symbol: 'XAG/USD', timeframe: '1H', direction: 'long',
     entryConditions: [{ indicator: 'macd', operator: 'crosses above signal', value: '' }, { indicator: 'volume', operator: 'is above average by', value: '120' }],
     takeProfit: 2.1, stopLoss: 1.3, positionSizePct: 2, trailingStop: false,
-    blurb: 'Trades silver momentum swings confirmed by a volume-backed MACD cross.' },
+    blurb: 'Buys silver momentum swings confirmed by a volume-backed MACD cross.' },
   { name: 'Toyota Long-Term Trend', symbol: '7203.T', timeframe: '1D', direction: 'long',
     entryConditions: [{ indicator: 'ema_cross', operator: 'fast crosses above slow', value: '20/50' }],
     takeProfit: 3.0, stopLoss: 2.0, positionSizePct: 2.5, trailingStop: true,
@@ -2470,7 +2470,7 @@ const TEMPLATES = [
   { name: 'Emaar Breakout Momentum', symbol: 'EMAAR.DU', timeframe: '1H', direction: 'long',
     entryConditions: [{ indicator: 'breakout', operator: 'breaks above N-bar high', value: '20' }, { indicator: 'volume', operator: 'is above average by', value: '140' }],
     takeProfit: 1.8, stopLoss: 1.0, positionSizePct: 2, trailingStop: true,
-    blurb: 'Rides Dubai real-estate momentum on Emaar breakouts backed by a volume surge.' },
+    blurb: 'Rides Dubai real-estate momentum on Emaar breakouts backed by a volume surge. Real price history for this market needs a Gulf data feed that is not connected yet, so a backtest will say no data is available.' },
   { name: 'Reliance Oversold Bounce', symbol: 'RELIANCE.NS', timeframe: '1H', direction: 'long',
     entryConditions: [{ indicator: 'rsi', operator: 'is below', value: '40' }],
     takeProfit: 1.6, stopLoss: 1.0, positionSizePct: 2, trailingStop: false,
@@ -2479,18 +2479,18 @@ const TEMPLATES = [
     entryConditions: [{ indicator: 'breakout', operator: 'breaks above N-bar high', value: '20' }],
     takeProfit: 1.5, stopLoss: 0.9, positionSizePct: 2, trailingStop: true,
     blurb: 'Trades range breakouts on Toyota using a 20-bar high on the 4-hour chart.' },
-  { name: 'Tencent MACD Swing', symbol: '0700.HK', timeframe: '4H', direction: 'both',
+  { name: 'Tencent MACD Swing', symbol: '0700.HK', timeframe: '4H', direction: 'long',
     entryConditions: [{ indicator: 'macd', operator: 'crosses above signal', value: '' }],
     takeProfit: 2.0, stopLoss: 1.2, positionSizePct: 2, trailingStop: true,
-    blurb: 'A swing entry on Tencent driven by MACD signal-line crossovers.' },
-  { name: 'Vale Trend Cross', symbol: 'VALE3.SA', timeframe: '1D', direction: 'both',
+    blurb: 'A long swing entry on Tencent driven by MACD signal-line crossovers.' },
+  { name: 'Vale Trend Cross', symbol: 'VALE3.SA', timeframe: '1D', direction: 'long',
     entryConditions: [{ indicator: 'ema_cross', operator: 'fast crosses above slow', value: '12/26' }],
     takeProfit: 2.2, stopLoss: 1.4, positionSizePct: 2.5, trailingStop: true,
-    blurb: 'Daily-chart EMA trend following on Vale, tracking iron ore-linked momentum.' },
-  { name: 'Naspers Volatility Squeeze', symbol: 'NPN.JO', timeframe: '1H', direction: 'both',
+    blurb: 'Daily-chart EMA trend following on Vale, long side.' },
+  { name: 'Naspers Bollinger Breakout', symbol: 'NPN.JO', timeframe: '1H', direction: 'long',
     entryConditions: [{ indicator: 'bbands', operator: 'price breaks upper band', value: '' }],
     takeProfit: 1.7, stopLoss: 1.0, positionSizePct: 1.5, trailingStop: false,
-    blurb: 'Enters Naspers on Bollinger Band breakouts after periods of low volatility.' },
+    blurb: 'Buys a close above the upper Bollinger Band on Naspers, hourly chart.' },
   { name: 'BHP Commodity Trend', symbol: 'BHP.AX', timeframe: '1D', direction: 'long',
     entryConditions: [{ indicator: 'sma_cross', operator: 'fast crosses above slow', value: '20/50' }],
     takeProfit: 2.4, stopLoss: 1.5, positionSizePct: 2.5, trailingStop: true,
@@ -2503,26 +2503,26 @@ const TEMPLATES = [
     entryConditions: [{ indicator: 'rsi', operator: 'is below', value: '32' }],
     takeProfit: 1.4, stopLoss: 0.9, positionSizePct: 2, trailingStop: false,
     blurb: 'A conservative oversold-dip buyer on SAP for slower, lower-turnover accounts.' },
-  { name: 'NBK Native Equation Trend', symbol: 'NBK.KW', timeframe: '4H', direction: 'long',
+  { name: 'NBK Oversold Dip (Equation)', symbol: 'NBK.KW', timeframe: '4H', direction: 'long',
     entryConditions: [{ indicator: 'custom_equation', language: 'native', value: 'RSI(14) < 40 AND CLOSE < SMA(50)' }],
     takeProfit: 1.9, stopLoss: 1.2, positionSizePct: 2, trailingStop: true,
-    blurb: 'Built with the custom equation editor: buys National Bank of Kuwait when it\u2019s genuinely oversold within a pullback.' },
-  { name: 'AUB Gold-Cross VWAP', symbol: 'AUB.BH', timeframe: '1H', direction: 'long',
+    blurb: 'Built with the custom equation editor: buys National Bank of Kuwait when it\u2019s genuinely oversold within a pullback. Real price history for this market needs a Gulf data feed that is not connected yet, so a backtest will say no data is available.' },
+  { name: 'AUB VWAP Reclaim', symbol: 'AUB.BH', timeframe: '1H', direction: 'long',
     entryConditions: [{ indicator: 'vwap', operator: 'price crosses above', value: '' }, { indicator: 'rsi', operator: 'is below', value: '45' }],
     takeProfit: 1.5, stopLoss: 0.9, positionSizePct: 2, trailingStop: false,
-    blurb: 'Buys Ahli United Bank as price reclaims VWAP while RSI is still not overbought.' },
-  { name: 'Silver Pine Script Momentum', symbol: 'XAG/USD', timeframe: '1H', direction: 'both',
+    blurb: 'Buys Ahli United Bank as price reclaims its 20-bar VWAP while RSI is still under 45. Real price history for this market needs a Gulf data feed that is not connected yet, so a backtest will say no data is available.' },
+  { name: 'Silver Pine Script Momentum', symbol: 'XAG/USD', timeframe: '1H', direction: 'long',
     entryConditions: [{ indicator: 'custom_equation', language: 'pine', value: 'close < ta.sma(close, 20) and ta.rsi(close, 14) < 45' }],
     takeProfit: 1.8, stopLoss: 1.1, positionSizePct: 2, trailingStop: true,
-    blurb: 'Written in Pine Script syntax: enters silver on an oversold RSI reading during a short-term pullback.' },
+    blurb: 'Written in Pine Script syntax: buys silver when RSI is oversold during a short-term pullback.' },
   { name: 'WTI Crude MQL5 Reversal', symbol: 'WTI/USD', timeframe: '1H', direction: 'long',
     entryConditions: [{ indicator: 'custom_equation', language: 'mql5', value: 'iRSI(_Symbol,_Period,14,PRICE_CLOSE) < 30 && Close[0] < iMA(_Symbol,_Period,20,0,MODE_SMA,PRICE_CLOSE)' }],
     takeProfit: 2.0, stopLoss: 1.3, positionSizePct: 2, trailingStop: false,
     blurb: 'Written in MQL5 syntax, the language MetaTrader Expert Advisors use: a classic oversold reversal on WTI crude.' },
-  { name: 'UK100 Index Trend Filter', symbol: 'UK100', timeframe: '4H', direction: 'both',
+  { name: 'UK100 Index Trend Filter', symbol: 'UK100', timeframe: '4H', direction: 'long',
     entryConditions: [{ indicator: 'custom_equation', language: 'native', value: 'EMA(12) > EMA(26) AND CLOSE > SMA(50)' }],
     takeProfit: 2.1, stopLoss: 1.3, positionSizePct: 2.5, trailingStop: true,
-    blurb: 'A multi-term custom equation: only trades UK100 momentum that agrees with the longer-term trend.' },
+    blurb: 'A multi-term custom equation: buys UK100 only when momentum agrees with the longer-term trend.' },
   { name: 'Solana Volume Ignition', symbol: 'SOL/USD', timeframe: '15m', direction: 'long',
     entryConditions: [{ indicator: 'breakout', operator: 'breaks above N-bar high', value: '15' }, { indicator: 'volume', operator: 'is above average by', value: '170' }],
     takeProfit: 2.2, stopLoss: 1.0, positionSizePct: 1.5, trailingStop: true,
@@ -2531,15 +2531,15 @@ const TEMPLATES = [
     entryConditions: [{ indicator: 'breakout', operator: 'breaks above N-bar high', value: '15' }, { indicator: 'volume', operator: 'is above average by', value: '140' }],
     takeProfit: 1.0, stopLoss: 0.5, positionSizePct: 1.5, trailingStop: true,
     blurb: 'Trades the early breakout of the first 15-bar range on Apple, confirmed by a volume spike.' },
-  { name: 'USD/JPY Carry Trend', symbol: 'USD/JPY', timeframe: '4H', direction: 'long',
+  { name: 'USD/JPY Trend Cross', symbol: 'USD/JPY', timeframe: '4H', direction: 'long',
     entryConditions: [{ indicator: 'ema_cross', operator: 'fast crosses above slow', value: '20/50' }],
     takeProfit: 1.5, stopLoss: 1.0, positionSizePct: 2, trailingStop: true,
-    blurb: 'Follows the dominant carry-trade trend on the yen using a slower 20/50 EMA crossover.' },
-  { name: 'Dogecoin Momentum Scalp', symbol: 'DOGE/USD', timeframe: '5m', direction: 'both',
+    blurb: 'Follows the USD/JPY trend with a slower 20/50 EMA crossover.' },
+  { name: 'Dogecoin Oversold Dip', symbol: 'DOGE/USD', timeframe: '5m', direction: 'long',
     entryConditions: [{ indicator: 'rsi', operator: 'is below', value: '35' }],
     takeProfit: 1.8, stopLoss: 1.0, positionSizePct: 1.5, trailingStop: false,
-    blurb: 'A high-frequency dip-buy on Dogecoin, re-entering often given how loosely the RSI trigger is set.' },
-  { name: 'AUD/USD RBA Reversal', symbol: 'AUD/USD', timeframe: '1H', direction: 'short',
+    blurb: 'Buys Dogecoin 5-minute dips when RSI falls under 35.' },
+  { name: 'AUD/USD Overbought Fade', symbol: 'AUD/USD', timeframe: '1H', direction: 'short',
     entryConditions: [{ indicator: 'rsi', operator: 'is above', value: '68' }],
     takeProfit: 1.2, stopLoss: 0.8, positionSizePct: 2, trailingStop: false,
     blurb: 'Fades overbought pushes on the Aussie dollar, looking for a short-term pullback.' },
@@ -2547,70 +2547,50 @@ const TEMPLATES = [
     entryConditions: [{ indicator: 'macd', operator: 'crosses above signal', value: '' }],
     takeProfit: 2.5, stopLoss: 1.5, positionSizePct: 2, trailingStop: true,
     blurb: 'A slower, daily-chart MACD trend entry on Microsoft for a longer holding period.' },
-  { name: 'Cardano Range Scalper', symbol: 'ADA/USD', timeframe: '15m', direction: 'both',
+  { name: 'Cardano Bollinger Breakout', symbol: 'ADA/USD', timeframe: '15m', direction: 'long',
     entryConditions: [{ indicator: 'bbands', operator: 'price breaks upper band', value: '' }],
     takeProfit: 1.5, stopLoss: 1.0, positionSizePct: 1.5, trailingStop: false,
-    blurb: 'Trades Bollinger Band breakouts on Cardano as volatility expands out of a squeeze.' },
-  { name: 'US500 1-Minute Momentum', symbol: 'US500', timeframe: '1m', direction: 'both',
-    entryConditions: [{ indicator: 'rsi', operator: 'is below', value: '45' }],
-    takeProfit: 0.15, stopLoss: 0.1, positionSizePct: 1, trailingStop: false,
-    blurb: 'A deliberately high-frequency scalp on the S&P 500 index, a loose RSI trigger re-fires often on 1-minute bars.' },
-  { name: 'USD/CAD VWAP Fade', symbol: 'USD/CAD', timeframe: '30m', direction: 'short',
-    entryConditions: [{ indicator: 'vwap', operator: 'price crosses below', value: '' }],
+    blurb: 'Buys Bollinger Band breakouts on Cardano, 15-minute chart.' },
+  { name: 'USD/CAD Overbought Fade', symbol: 'USD/CAD', timeframe: '30m', direction: 'short',
+    entryConditions: [{ indicator: 'rsi', operator: 'is above', value: '70' }],
     takeProfit: 1.2, stopLoss: 0.8, positionSizePct: 1.5, trailingStop: false,
-    blurb: 'Fades pushes back below VWAP on the loonie, looking for short-term mean reversion.' },
+    blurb: 'Fades overbought pushes on USD/CAD, looking for a short-term pullback.' },
   { name: 'Meta Platforms Breakout', symbol: 'META', timeframe: '15m', direction: 'long',
     entryConditions: [{ indicator: 'breakout', operator: 'breaks above N-bar high', value: '20' }, { indicator: 'volume', operator: 'is above average by', value: '150' }],
     takeProfit: 1.3, stopLoss: 0.8, positionSizePct: 1.5, trailingStop: true,
     blurb: 'A volume-confirmed breakout entry on Meta, filtering out low-conviction moves.' },
-  { name: 'Ripple 1-Minute Scalp', symbol: 'XRP/USD', timeframe: '1m', direction: 'both',
-    entryConditions: [{ indicator: 'rsi', operator: 'is below', value: '40' }],
-    takeProfit: 0.2, stopLoss: 0.12, positionSizePct: 1, trailingStop: false,
-    blurb: 'Another deliberately high-frequency 1-minute scalp, this time on Ripple, built to re-trigger often.' },
-  { name: 'Avalanche Momentum Cross', symbol: 'AVAX/USD', timeframe: '15m', direction: 'both',
+  { name: 'Avalanche Momentum Cross', symbol: 'AVAX/USD', timeframe: '15m', direction: 'long',
     entryConditions: [{ indicator: 'ema_cross', operator: 'fast crosses above slow', value: '9/21' }],
     takeProfit: 1.8, stopLoss: 1.2, positionSizePct: 1.5, trailingStop: true,
-    blurb: 'A fast 9/21 EMA crossover for catching short-term momentum shifts on Avalanche.' },
+    blurb: 'A fast 9/21 EMA crossover for catching short-term momentum shifts on Avalanche, long side.' },
   { name: 'JPMorgan Steady Trend', symbol: 'JPM', timeframe: '1D', direction: 'long',
     entryConditions: [{ indicator: 'sma_cross', operator: 'fast crosses above slow', value: '20/50' }],
     takeProfit: 2.0, stopLoss: 1.2, positionSizePct: 2, trailingStop: true,
     blurb: 'A classic 20/50 SMA crossover trend-follower on JPMorgan for a longer swing hold.' },
-  { name: 'EUR/GBP Range Fade', symbol: 'EUR/GBP', timeframe: '1H', direction: 'both',
-    entryConditions: [{ indicator: 'bbands', operator: 'price breaks upper band', value: '' }],
-    takeProfit: 1.0, stopLoss: 0.6, positionSizePct: 2, trailingStop: false,
-    blurb: 'Trades volatility expansion on the typically range-bound euro/pound cross.' },
+  { name: 'EUR/GBP Range Fade', symbol: 'EUR/GBP', timeframe: '1H', direction: 'short',
+    entryConditions: [{ indicator: 'bbands', operator: 'price breaks upper band', value: '' }, { indicator: 'rsi', operator: 'is above', value: '65' }],
+    takeProfit: 0.6, stopLoss: 0.4, positionSizePct: 2, trailingStop: false,
+    blurb: 'Fades pushes through the upper Bollinger Band on the typically range-bound euro/pound cross.' },
   { name: 'NZD/USD Kiwi Momentum', symbol: 'NZD/USD', timeframe: '4H', direction: 'long',
     entryConditions: [{ indicator: 'breakout', operator: 'breaks above N-bar high', value: '15' }],
     takeProfit: 1.4, stopLoss: 0.9, positionSizePct: 2, trailingStop: true,
     blurb: 'Catches multi-hour breakout momentum on the New Zealand dollar.' },
-  { name: 'Germany DAX Trend Cross', symbol: 'GER40', timeframe: '4H', direction: 'both',
+  { name: 'Germany DAX Trend Cross', symbol: 'GER40', timeframe: '4H', direction: 'long',
     entryConditions: [{ indicator: 'ema_cross', operator: 'fast crosses above slow', value: '12/26' }],
     takeProfit: 1.6, stopLoss: 1.1, positionSizePct: 2, trailingStop: true,
-    blurb: 'A standard 12/26 EMA trend cross applied to Germany\'s benchmark index.' },
-  { name: 'Polkadot Volatility Squeeze', symbol: 'DOT/USD', timeframe: '15m', direction: 'both',
+    blurb: 'A standard 12/26 EMA trend cross applied to Germany’s benchmark index, long side.' },
+  { name: 'Polkadot Bollinger Breakout', symbol: 'DOT/USD', timeframe: '15m', direction: 'long',
     entryConditions: [{ indicator: 'bbands', operator: 'price breaks upper band', value: '' }],
     takeProfit: 1.6, stopLoss: 1.0, positionSizePct: 1.5, trailingStop: false,
-    blurb: 'Enters as Polkadot breaks out of a tight Bollinger Band squeeze.' },
-  { name: 'Chainlink MACD Cross', symbol: 'LINK/USD', timeframe: '30m', direction: 'both',
+    blurb: 'Buys Bollinger Band breakouts on Polkadot, 15-minute chart.' },
+  { name: 'Chainlink MACD Cross', symbol: 'LINK/USD', timeframe: '30m', direction: 'long',
     entryConditions: [{ indicator: 'macd', operator: 'crosses above signal', value: '' }],
     takeProfit: 2.0, stopLoss: 1.2, positionSizePct: 1.5, trailingStop: true,
-    blurb: 'Follows MACD signal-line crossovers on Chainlink in either direction.' },
-  { name: 'TSLA 1-Minute Scalp', symbol: 'TSLA', timeframe: '1m', direction: 'both',
-    entryConditions: [{ indicator: 'rsi', operator: 'is below', value: '45' }],
-    takeProfit: 0.15, stopLoss: 0.1, positionSizePct: 1, trailingStop: false,
-    blurb: 'A high-frequency 1-minute scalp on one of the most volatile large-cap US stocks.' },
-  { name: 'Hong Kong HK50 Reversal', symbol: 'HK50', timeframe: '4H', direction: 'short',
-    entryConditions: [{ indicator: 'rsi', operator: 'is above', value: '70' }],
-    takeProfit: 1.5, stopLoss: 1.0, positionSizePct: 2, trailingStop: false,
-    blurb: 'Fades overbought spikes on the Hang Seng index. A genuinely tough market to trade this way, a good example of a rule that looks reasonable but backtests poorly.' },
-  { name: 'BTC 1-Minute VWAP Scalp', symbol: 'BTC/USD', timeframe: '1m', direction: 'both',
-    entryConditions: [{ indicator: 'vwap', operator: 'price crosses above', value: '' }],
-    takeProfit: 0.15, stopLoss: 0.1, positionSizePct: 1, trailingStop: false,
-    blurb: 'The highest-frequency template here, a VWAP scalp on Bitcoin at 1-minute resolution.' },
-  { name: 'AAPL Steady VWAP Trend', symbol: 'AAPL', timeframe: '30m', direction: 'both',
+    blurb: 'Buys MACD signal-line crossovers on Chainlink.' },
+  { name: 'AAPL Steady VWAP Trend', symbol: 'AAPL', timeframe: '30m', direction: 'long',
     entryConditions: [{ indicator: 'vwap', operator: 'price crosses above', value: '' }],
     takeProfit: 1.2, stopLoss: 0.8, positionSizePct: 1.5, trailingStop: false,
-    blurb: 'A calmer, 30-minute VWAP trend entry on Apple, far less frequent than the 1-minute scalps above.' },
+    blurb: 'Buys when price crosses above its 20-bar VWAP on 30-minute Apple candles.' },
 ];
 
 /* ============ Ready-made strategy library: classic, widely studied techniques ============
@@ -2681,7 +2661,7 @@ const TEMPLATE_RECIPES = [
 const TEMPLATE_RECIPES_2 = [
   // ---------------- UK STOCKS (FTSE 100 names) ----------------
   { n: 'RSI Oversold Bounce', tf: '1D', dir: 'long', tp: 5, sl: 3, sz: 2, trail: false, syms: ['HSBA.L', 'BP.L', 'SHEL.L', 'ULVR.L', 'BARC.L', 'TSCO.L', 'DGE.L', 'NG.L'], conds: [c_('rsi', 'is below', 30)], basis: "Wilder's RSI (1978): readings under 30 mark an oversold market. Large, liquid FTSE names tend to be pulled back toward their average after sharp sell-offs.", blurb: 'Buys a FTSE 100 stock after a sharp sell-off pushes the daily RSI under 30.' },
-  { n: 'Intraday RSI Bounce', tf: '15m', dir: 'long', tp: 0.8, sl: 0.5, sz: 1, trail: false, syms: ['HSBA.L', 'BP.L', 'SHEL.L', 'BARC.L', 'LLOY.L', 'AZN.L'], conds: [c_('rsi', 'is below', 25), c_('pricevsema', 'is above')], basis: 'A day-trading pullback: a very low RSI while price is still above its 20-bar average points to a dip inside an intraday uptrend.', blurb: 'A 15-minute day trade that buys a dip inside an intraday uptrend.' },
+  { n: 'Intraday RSI Bounce', tf: '15m', dir: 'long', tp: 0.8, sl: 0.5, sz: 1, trail: false, syms: ['HSBA.L', 'BP.L', 'SHEL.L', 'BARC.L', 'LLOY.L', 'AZN.L'], conds: [{ indicator: 'custom_equation', language: 'native', operator: '', value: 'CLOSE > EMA(100) AND RSI(14) < 35' }], basis: 'A day-trading pullback: RSI under 35 while price is still above its 100-bar EMA points to a dip inside an intraday uptrend.', blurb: 'A 15-minute day trade that buys a dip inside an intraday uptrend.' },
   { n: 'Bollinger Lower-Band Reversion', tf: '1H', dir: 'long', tp: 2, sl: 1.2, sz: 1.5, trail: false, syms: ['LLOY.L', 'BARC.L', 'VOD.L', 'TSCO.L', 'NWG.L', 'STAN.L'], conds: [c_('bbands', 'price breaks lower band'), c_('rsi', 'is below', 35)], basis: 'Bollinger Bands (1980s): a close outside the lower band with a weak RSI marks a stretched move that often snaps back in range-bound stocks.', blurb: 'Buys when a UK bank or retailer stretches below its Bollinger band.' },
   { n: 'Golden Cross 50/200', tf: '1D', dir: 'long', tp: 20, sl: 8, sz: 2, trail: true, tpct: 6, syms: ['HSBA.L', 'SHEL.L', 'AZN.L', 'RIO.L', 'GLEN.L', 'LSEG.L'], conds: [c_('sma_cross', 'fast crosses above slow', '50/200')], basis: 'The 50-day average crossing above the 200-day is a widely followed long-term trend signal. It is slow and misses the start of moves.', blurb: 'Follows long-term trends in big UK names, holding with a trailing stop.' },
   { n: 'EMA 9/21 Day Trend', tf: '15m', dir: 'long', tp: 1.2, sl: 0.7, sz: 1, trail: true, tpct: 0.5, syms: ['HSBA.L', 'BP.L', 'SHEL.L', 'AZN.L', 'RR.L', 'BARC.L'], conds: [c_('ema_cross', 'fast crosses above slow', '9/21'), c_('adx', 'is above', 20)], basis: 'A short EMA crossover with an ADX filter takes intraday trends only when there is real direction, which cuts down whipsaws.', blurb: 'A 15-minute day trade that rides an intraday trend with a trailing stop.' },
@@ -2690,12 +2670,12 @@ const TEMPLATE_RECIPES_2 = [
   { n: 'Opening Range Breakout', tf: '5m', dir: 'long', tp: 0.7, sl: 0.4, sz: 1, trail: true, tpct: 0.3, syms: ['SHEL.L', 'BP.L', 'HSBA.L', 'BARC.L', 'RR.L', 'AZN.L'], conds: [c_('breakout', 'breaks above N-bar high', 12), c_('volume', 'is above average by', 150)], basis: 'Opening-range breakouts are a classic day-trading approach: a break above the first hour of trading on heavy volume signals that buyers are in control.', blurb: 'A 5-minute day trade that buys a break above the recent high on heavy volume.' },
   { n: 'VWAP Day Reclaim', tf: '5m', dir: 'long', tp: 0.6, sl: 0.35, sz: 1, trail: false, syms: ['HSBA.L', 'BP.L', 'SHEL.L', 'LLOY.L', 'BARC.L', 'VOD.L'], conds: [c_('vwap', 'price crosses above'), c_('volume', 'is above average by', 130)], basis: 'Institutions benchmark execution to VWAP, so a reclaim of it on rising volume often marks buyers taking over the session.', blurb: "Buys when price climbs back above the day's VWAP on rising volume." },
   { n: 'VWAP Rejection Short', tf: '5m', dir: 'short', tp: 0.6, sl: 0.35, sz: 1, trail: false, syms: ['LLOY.L', 'BARC.L', 'NWG.L', 'IAG.L'], conds: [c_('vwap', 'price crosses below'), c_('volume', 'is above average by', 130)], basis: 'The mirror of the VWAP reclaim: losing VWAP on rising volume suggests sellers have taken control. Needs a broker that allows shorting UK shares.', blurb: "Shorts when price drops below the day's VWAP on rising volume." },
-  { n: 'Stochastic Pullback', tf: '30m', dir: 'long', tp: 1.2, sl: 0.7, sz: 1.5, trail: false, syms: ['HSBA.L', 'AZN.L', 'ULVR.L', 'BATS.L', 'GSK.L'], conds: [c_('stochastic', 'is below', 20), c_('pricevsema', 'is above')], basis: "Lane's Stochastic Oscillator under 20 while price holds above its 20-bar EMA flags a pullback inside an uptrend.", blurb: 'A 30-minute day trade that buys pullbacks in an uptrend.' },
-  { n: 'ADX Trend Day Pullback', tf: '15m', dir: 'long', tp: 1, sl: 0.6, sz: 1, trail: true, tpct: 0.4, syms: ['HSBA.L', 'BP.L', 'SHEL.L', 'RIO.L', 'GLEN.L'], conds: [c_('adx', 'is above', 25), c_('rsi', 'is below', 40), c_('pricevsema', 'is above')], basis: 'A strong trend (ADX over 25) with a short-lived dip in RSI is a standard trend-continuation setup used by day traders.', blurb: 'A 15-minute day trade that buys short dips inside strong trends.' },
+  { n: 'Stochastic Pullback', tf: '30m', dir: 'long', tp: 1.2, sl: 0.7, sz: 1.5, trail: false, syms: ['HSBA.L', 'AZN.L', 'ULVR.L', 'BATS.L', 'GSK.L'], conds: [c_('stochastic', 'is below', 20), { indicator: 'custom_equation', language: 'native', operator: '', value: 'CLOSE > EMA(100)' }], basis: "Lane's Stochastic Oscillator under 20 while price holds above its 100-bar EMA flags a pullback inside an uptrend.", blurb: 'A 30-minute day trade that buys pullbacks in an uptrend.' },
+  { n: 'ADX Trend Day Pullback', tf: '15m', dir: 'long', tp: 1, sl: 0.6, sz: 1, trail: true, tpct: 0.4, syms: ['HSBA.L', 'BP.L', 'SHEL.L', 'RIO.L', 'GLEN.L'], conds: [c_('adx', 'is above', 25), { indicator: 'custom_equation', language: 'native', operator: '', value: 'CLOSE > EMA(100) AND RSI(14) < 40' }], basis: 'A strong trend (ADX over 25, price above its 100 EMA) with a short-lived dip in RSI is a standard trend-continuation setup used by day traders.', blurb: 'A 15-minute day trade that buys short dips inside strong trends.' },
   { n: 'Keltner Channel Breakout', tf: '1H', dir: 'long', tp: 3, sl: 1.5, sz: 1.5, trail: true, tpct: 1.2, syms: ['SHEL.L', 'AZN.L', 'RR.L', 'LSEG.L'], conds: [c_('keltner', 'price breaks upper band'), c_('adx', 'is above', 20)], basis: 'Keltner Channels use ATR, so the bands adapt to volatility. A close outside the upper band with a trend present marks a momentum breakout.', blurb: 'Buys a volatility breakout above the Keltner band.' },
   { n: 'Williams %R Oversold Rebound', tf: '1D', dir: 'long', tp: 4, sl: 2.5, sz: 2, trail: false, syms: ['GSK.L', 'NG.L', 'ULVR.L', 'DGE.L'], conds: [c_('williamsr', 'is below', -80), c_('rsi', 'is below', 40)], basis: "Larry Williams' %R under -80 together with weak RSI marks defensive stocks that have been sold too far.", blurb: 'Buys oversold defensive stocks.' },
   { n: '1-Minute VWAP Scalp', tf: '1m', dir: 'long', tp: 0.25, sl: 0.15, sz: 0.5, trail: false, syms: ['HSBA.L', 'BP.L', 'SHEL.L', 'LLOY.L', 'BARC.L'], conds: [c_('vwap', 'price crosses above'), c_('volume', 'is above average by', 200)], basis: 'A 1-minute scalp on a VWAP reclaim with a volume spike. Targets are tiny, so fees and the bid-offer spread matter as much as the signal. Only a real-data backtest with costs can tell you whether it survives them.', blurb: 'A 1-minute scalp: a quick in-and-out on a VWAP reclaim with a volume spike.' },
-  { n: '1-Minute RSI Snapback Scalp', tf: '1m', dir: 'long', tp: 0.2, sl: 0.12, sz: 0.5, trail: false, syms: ['HSBA.L', 'BP.L', 'SHEL.L', 'LLOY.L'], conds: [c_('rsi', 'is below', 15)], basis: 'An extreme one-minute RSI reading often snaps back within a few bars. The edge per trade is very small and easily eaten by costs, so test it with realistic fees.', blurb: 'A 1-minute scalp that buys an extreme short-term oversold reading.' },
+  { n: '1-Minute RSI Snapback Scalp', tf: '1m', dir: 'long', tp: 0.2, sl: 0.12, sz: 0.5, trail: false, syms: ['HSBA.L', 'BP.L', 'SHEL.L', 'LLOY.L'], conds: [c_('rsi', 'is below', 20)], basis: 'An extreme one-minute RSI reading often snaps back within a few bars. The edge per trade is very small and easily eaten by costs, so test it with realistic fees.', blurb: 'A 1-minute scalp that buys an extreme short-term oversold reading.' },
   { n: '1-Minute Range Breakout Scalp', tf: '1m', dir: 'long', tp: 0.3, sl: 0.18, sz: 0.5, trail: false, syms: ['SHEL.L', 'BP.L', 'HSBA.L', 'BARC.L'], conds: [c_('breakout', 'breaks above N-bar high', 20), c_('volume', 'is above average by', 200)], basis: 'Breaks of the last 20 one-minute highs on a volume spike catch short bursts of momentum. High frequency means costs dominate, so check the cost-adjusted result.', blurb: 'A 1-minute scalp on a micro breakout with a volume spike.' },
   { n: 'Overbought Fade', tf: '1H', dir: 'short', tp: 2, sl: 1.2, sz: 1, trail: false, syms: ['IAG.L', 'EZJ.L', 'RR.L', 'BA.L'], conds: [c_('rsi', 'is above', 70), c_('stochastic', 'is above', 80)], basis: 'Two oscillators agreeing on an overbought reading in volatile cyclical stocks often precede a pullback. Needs a broker that allows shorting UK shares.', blurb: 'Shorts volatile cyclicals when two oscillators say overbought.' },
   { n: 'Death Cross 50/200', tf: '1D', dir: 'short', tp: 12, sl: 6, sz: 1, trail: true, tpct: 5, syms: ['IAG.L', 'EZJ.L', 'BA.L', 'AAL.L'], conds: [c_('sma_cross', 'fast crosses below slow', '50/200')], basis: 'The bearish counterpart of the golden cross. Needs a broker that allows shorting UK shares.', blurb: 'Shorts a long-term downtrend, with a trailing stop.' },
@@ -2707,10 +2687,10 @@ const TEMPLATE_RECIPES_2 = [
   { n: 'VWAP Day Reclaim', tf: '15m', dir: 'long', tp: 1.6, sl: 0.9, sz: 1, trail: false, syms: ['BTC/USD', 'ETH/USD', 'SOL/USD', 'XRP/USD', 'ADA/USD', 'DOGE/USD', 'BNB/USD', 'DOT/USD', 'AVAX/USD', 'LINK/USD', 'LTC/USD', 'MATIC/USD'], conds: [c_('vwap', 'price crosses above'), c_('volume', 'is above average by', 130)], basis: 'Intraday traders use VWAP as the fair-price line. A reclaim on rising volume suggests buyers taking over the session.', blurb: 'Buys when price reclaims VWAP on rising volume.' },
   { n: 'Day Bollinger Breakout', tf: '30m', dir: 'long', tp: 3, sl: 1.6, sz: 1, trail: true, tpct: 1.2, syms: ['BTC/USD', 'ETH/USD', 'SOL/USD', 'XRP/USD', 'ADA/USD', 'DOGE/USD', 'BNB/USD', 'DOT/USD', 'AVAX/USD', 'LINK/USD', 'LTC/USD', 'MATIC/USD'], conds: [c_('bbands', 'price breaks upper band'), c_('volume', 'is above average by', 150)], basis: 'A close outside the upper Bollinger band on heavy volume marks a volatility expansion, which in crypto often continues for several hours.', blurb: 'A 30-minute day trade on a volatility breakout.' },
   { n: '1-Minute VWAP Scalp', tf: '1m', dir: 'long', tp: 0.5, sl: 0.3, sz: 0.5, trail: false, syms: ['BTC/USD', 'ETH/USD', 'SOL/USD', 'XRP/USD', 'ADA/USD', 'DOGE/USD', 'BNB/USD', 'DOT/USD', 'AVAX/USD', 'LINK/USD', 'LTC/USD', 'MATIC/USD'], conds: [c_('vwap', 'price crosses above'), c_('volume', 'is above average by', 200)], basis: 'A 1-minute scalp on a VWAP reclaim with a volume spike. Targets are tiny, so exchange fees and slippage can decide the result. Test with realistic costs.', blurb: 'A 1-minute scalp on a VWAP reclaim with a volume spike.' },
-  { n: '1-Minute RSI Snapback Scalp', tf: '1m', dir: 'long', tp: 0.4, sl: 0.25, sz: 0.5, trail: false, syms: ['BTC/USD', 'ETH/USD', 'SOL/USD', 'XRP/USD', 'ADA/USD', 'DOGE/USD', 'BNB/USD', 'DOT/USD', 'AVAX/USD', 'LINK/USD', 'LTC/USD', 'MATIC/USD'], conds: [c_('rsi', 'is below', 15)], basis: 'Extreme one-minute RSI readings often snap back within a few bars in a liquid market. Per-trade edge is small, so costs matter.', blurb: 'A 1-minute scalp that buys an extreme oversold reading.' },
+  { n: '1-Minute RSI Snapback Scalp', tf: '1m', dir: 'long', tp: 0.4, sl: 0.25, sz: 0.5, trail: false, syms: ['BTC/USD', 'ETH/USD', 'SOL/USD', 'XRP/USD', 'ADA/USD', 'DOGE/USD', 'BNB/USD', 'DOT/USD', 'AVAX/USD', 'LINK/USD', 'LTC/USD', 'MATIC/USD'], conds: [c_('rsi', 'is below', 20)], basis: 'Extreme one-minute RSI readings often snap back within a few bars in a liquid market. Per-trade edge is small, so costs matter.', blurb: 'A 1-minute scalp that buys an extreme oversold reading.' },
   { n: '1-Minute Momentum Burst Scalp', tf: '1m', dir: 'long', tp: 0.6, sl: 0.35, sz: 0.5, trail: false, syms: ['BTC/USD', 'ETH/USD', 'SOL/USD', 'XRP/USD', 'ADA/USD', 'DOGE/USD', 'BNB/USD', 'DOT/USD', 'AVAX/USD', 'LINK/USD', 'LTC/USD', 'MATIC/USD'], conds: [c_('breakout', 'breaks above N-bar high', 20), c_('volume', 'is above average by', 250)], basis: 'A break of the last 20 one-minute highs on a large volume spike catches short bursts of momentum.', blurb: 'A 1-minute scalp on a micro breakout with a big volume spike.' },
   { n: '5m Breakout Day Trade', tf: '5m', dir: 'long', tp: 1.4, sl: 0.8, sz: 1, trail: true, tpct: 0.6, syms: ['BTC/USD', 'ETH/USD', 'SOL/USD', 'XRP/USD', 'ADA/USD', 'DOGE/USD', 'BNB/USD', 'DOT/USD', 'AVAX/USD', 'LINK/USD', 'LTC/USD', 'MATIC/USD'], conds: [c_('breakout', 'breaks above N-bar high', 12), c_('volume', 'is above average by', 150)], basis: 'A five-minute break of the recent range on rising volume is a common day-trading entry.', blurb: 'A 5-minute day trade on a range breakout with volume.' },
-  { n: '5m RSI Pullback in Uptrend', tf: '5m', dir: 'long', tp: 1, sl: 0.6, sz: 1, trail: false, syms: ['BTC/USD', 'ETH/USD', 'SOL/USD', 'XRP/USD', 'ADA/USD', 'DOGE/USD', 'BNB/USD', 'DOT/USD', 'AVAX/USD', 'LINK/USD', 'LTC/USD', 'MATIC/USD'], conds: [c_('rsi', 'is below', 35), c_('pricevsema', 'is above')], basis: 'A dip in RSI while price holds above its 20-bar EMA is a standard pullback-in-trend setup for day traders.', blurb: 'A 5-minute day trade that buys a dip inside an uptrend.' },
+  { n: '5m RSI Pullback in Uptrend', tf: '5m', dir: 'long', tp: 1, sl: 0.6, sz: 1, trail: false, syms: ['BTC/USD', 'ETH/USD', 'SOL/USD', 'XRP/USD', 'ADA/USD', 'DOGE/USD', 'BNB/USD', 'DOT/USD', 'AVAX/USD', 'LINK/USD', 'LTC/USD', 'MATIC/USD'], conds: [{ indicator: 'custom_equation', language: 'native', operator: '', value: 'CLOSE > EMA(100) AND RSI(14) < 40' }], basis: 'A dip in RSI while price holds above its 100-bar EMA is a standard pullback-in-trend setup for day traders.', blurb: 'A 5-minute day trade that buys a dip inside an uptrend.' },
   { n: '15m Stochastic Oversold Bounce', tf: '15m', dir: 'long', tp: 1.5, sl: 0.9, sz: 1, trail: false, syms: ['BTC/USD', 'ETH/USD', 'SOL/USD', 'XRP/USD', 'ADA/USD', 'DOGE/USD', 'BNB/USD', 'DOT/USD', 'AVAX/USD', 'LINK/USD', 'LTC/USD', 'MATIC/USD'], conds: [c_('stochastic', 'is below', 20), c_('rsi', 'is below', 35)], basis: 'Two oscillators agreeing on oversold on a 15-minute chart point to a short-term exhaustion.', blurb: 'A 15-minute day trade that buys a short-term oversold bounce.' },
   { n: '15m Overbought Fade', tf: '15m', dir: 'short', tp: 1.5, sl: 0.9, sz: 0.5, trail: false, syms: ['BTC/USD', 'ETH/USD', 'SOL/USD', 'XRP/USD', 'DOGE/USD', 'AVAX/USD'], conds: [c_('rsi', 'is above', 75), c_('stochastic', 'is above', 85)], basis: 'Short-term spikes in crypto often retrace. Needs an exchange or broker that allows shorting.', blurb: 'A 15-minute day trade that fades an extreme overbought reading.' },
 
@@ -2719,9 +2699,9 @@ const TEMPLATE_RECIPES_2 = [
   { n: '15m EMA 9/21 Day Trend Short', tf: '15m', dir: 'short', tp: 0.45, sl: 0.25, sz: 1, trail: true, tpct: 0.2, syms: ['EUR/USD', 'GBP/USD', 'USD/JPY', 'USD/CHF', 'AUD/USD', 'NZD/USD', 'USD/CAD', 'EUR/GBP', 'EUR/JPY', 'GBP/JPY'], conds: [c_('ema_cross', 'fast crosses below slow', '9/21'), c_('adx', 'is above', 20)], basis: 'The downtrend mirror of the 15-minute EMA trend trade.', blurb: 'A 15-minute day trade that rides an intraday downtrend.' },
   { n: '5m Range Breakout Day Trade', tf: '5m', dir: 'long', tp: 0.3, sl: 0.18, sz: 1, trail: true, tpct: 0.12, syms: ['EUR/USD', 'GBP/USD', 'USD/JPY', 'USD/CHF', 'AUD/USD', 'NZD/USD', 'USD/CAD', 'EUR/GBP', 'EUR/JPY', 'GBP/JPY'], conds: [c_('breakout', 'breaks above N-bar high', 12), c_('adx', 'is above', 20)], basis: 'Breakouts of the recent five-minute range when a trend is building are a staple of session-open day trading.', blurb: 'A 5-minute day trade that buys a break above the recent range.' },
   { n: '5m Range Breakdown Day Trade', tf: '5m', dir: 'short', tp: 0.3, sl: 0.18, sz: 1, trail: true, tpct: 0.12, syms: ['EUR/USD', 'GBP/USD', 'USD/JPY', 'USD/CHF', 'AUD/USD', 'NZD/USD', 'USD/CAD', 'EUR/GBP', 'EUR/JPY', 'GBP/JPY'], conds: [c_('breakout', 'breaks below N-bar low', 12), c_('adx', 'is above', 20)], basis: 'The downside version of the five-minute range breakout.', blurb: 'A 5-minute day trade that sells a break below the recent range.' },
-  { n: '15m RSI Pullback in Uptrend', tf: '15m', dir: 'long', tp: 0.4, sl: 0.25, sz: 1, trail: false, syms: ['EUR/USD', 'GBP/USD', 'USD/JPY', 'USD/CHF', 'AUD/USD', 'NZD/USD', 'USD/CAD', 'EUR/GBP', 'EUR/JPY', 'GBP/JPY'], conds: [c_('rsi', 'is below', 35), c_('pricevsema', 'is above')], basis: 'A dip in RSI while price holds above its 20-bar EMA is a standard trend-continuation setup.', blurb: 'A 15-minute day trade that buys a dip inside an uptrend.' },
-  { n: '15m RSI Rally Fade in Downtrend', tf: '15m', dir: 'short', tp: 0.4, sl: 0.25, sz: 1, trail: false, syms: ['EUR/USD', 'GBP/USD', 'USD/JPY', 'USD/CHF', 'AUD/USD', 'NZD/USD', 'USD/CAD', 'EUR/GBP', 'EUR/JPY', 'GBP/JPY'], conds: [c_('rsi', 'is above', 65), c_('pricevsema', 'is below')], basis: 'A bounce in RSI while price stays below its 20-bar EMA is the mirror continuation setup in a downtrend.', blurb: 'A 15-minute day trade that sells a rally inside a downtrend.' },
-  { n: '1-Minute RSI Snapback Scalp', tf: '1m', dir: 'long', tp: 0.15, sl: 0.1, sz: 0.5, trail: false, syms: ['EUR/USD', 'GBP/USD', 'USD/JPY', 'USD/CHF', 'AUD/USD', 'NZD/USD', 'USD/CAD', 'EUR/GBP', 'EUR/JPY', 'GBP/JPY'], conds: [c_('rsi', 'is below', 15)], basis: 'An extreme one-minute RSI reading often snaps back within a few bars. Spreads are a large share of such a small target, so only a cost-adjusted real-data backtest is meaningful.', blurb: 'A 1-minute scalp that buys an extreme oversold reading.' },
+  { n: '15m RSI Pullback in Uptrend', tf: '15m', dir: 'long', tp: 0.4, sl: 0.25, sz: 1, trail: false, syms: ['EUR/USD', 'GBP/USD', 'USD/JPY', 'USD/CHF', 'AUD/USD', 'NZD/USD', 'USD/CAD', 'EUR/GBP', 'EUR/JPY', 'GBP/JPY'], conds: [{ indicator: 'custom_equation', language: 'native', operator: '', value: 'CLOSE > EMA(100) AND RSI(14) < 40' }], basis: 'A dip in RSI while price holds above its 100-bar EMA is a standard trend-continuation setup.', blurb: 'A 15-minute day trade that buys a dip inside an uptrend.' },
+  { n: '15m RSI Rally Fade in Downtrend', tf: '15m', dir: 'short', tp: 0.4, sl: 0.25, sz: 1, trail: false, syms: ['EUR/USD', 'GBP/USD', 'USD/JPY', 'USD/CHF', 'AUD/USD', 'NZD/USD', 'USD/CAD', 'EUR/GBP', 'EUR/JPY', 'GBP/JPY'], conds: [{ indicator: 'custom_equation', language: 'native', operator: '', value: 'CLOSE < EMA(100) AND RSI(14) > 60' }], basis: 'A bounce in RSI while price stays below its 100-bar EMA is the mirror continuation setup in a downtrend.', blurb: 'A 15-minute day trade that sells a rally inside a downtrend.' },
+  { n: '1-Minute RSI Snapback Scalp', tf: '1m', dir: 'long', tp: 0.15, sl: 0.1, sz: 0.5, trail: false, syms: ['EUR/USD', 'GBP/USD', 'USD/JPY', 'USD/CHF', 'AUD/USD', 'NZD/USD', 'USD/CAD', 'EUR/GBP', 'EUR/JPY', 'GBP/JPY'], conds: [c_('rsi', 'is below', 20)], basis: 'An extreme one-minute RSI reading often snaps back within a few bars. Spreads are a large share of such a small target, so only a cost-adjusted real-data backtest is meaningful.', blurb: 'A 1-minute scalp that buys an extreme oversold reading.' },
   { n: '1-Minute Bollinger Bounce Scalp', tf: '1m', dir: 'long', tp: 0.15, sl: 0.1, sz: 0.5, trail: false, syms: ['EUR/USD', 'GBP/USD', 'USD/JPY', 'USD/CHF', 'AUD/USD', 'NZD/USD', 'USD/CAD', 'EUR/GBP', 'EUR/JPY', 'GBP/JPY'], conds: [c_('bbands', 'price breaks lower band'), c_('stochastic', 'is below', 15)], basis: 'A one-minute close outside the lower band with an oversold stochastic marks a stretched micro move that often reverts. Costs are a large part of the target.', blurb: 'A 1-minute scalp that buys a stretched move below the Bollinger band.' },
   { n: '1-Minute Micro Breakout Scalp', tf: '1m', dir: 'long', tp: 0.18, sl: 0.1, sz: 0.5, trail: false, syms: ['EUR/USD', 'GBP/USD', 'USD/JPY', 'USD/CHF', 'AUD/USD', 'NZD/USD', 'USD/CAD', 'EUR/GBP', 'EUR/JPY', 'GBP/JPY'], conds: [c_('breakout', 'breaks above N-bar high', 20), c_('adx', 'is above', 25)], basis: 'A break of the last 20 one-minute highs while trend strength is high catches short bursts of momentum. Test it with realistic spreads.', blurb: 'A 1-minute scalp on a micro breakout in a trending market.' },
   { n: '30m Stochastic Range Buy', tf: '30m', dir: 'long', tp: 0.35, sl: 0.22, sz: 1, trail: false, syms: ['EUR/USD', 'GBP/USD', 'USD/JPY', 'USD/CHF', 'AUD/USD', 'NZD/USD', 'USD/CAD', 'EUR/GBP', 'EUR/JPY', 'GBP/JPY'], conds: [c_('stochastic', 'is below', 20), c_('adx', 'is below', 20)], basis: 'Oscillators work best when there is no trend, so this only buys oversold readings while ADX shows a range.', blurb: 'A 30-minute day trade that buys oversold readings in a range.' },
@@ -2737,12 +2717,12 @@ TEMPLATE_RECIPES_2.push(
   { n: 'Range Reversion Scalp (Short)', tf: '5m', dir: 'short', tp: 0.35, sl: 0.4, sz: 0.75, trail: false, syms: ['SPY', 'QQQ', 'AAPL', 'BTC/USD', 'ETH/USD'], conds: [c_('bbands', 'price breaks upper band'), c_('rsi', 'is above', 70), c_('adx', 'is below', 22)], fam: 'Mean reversion', basis: 'Sells a stretch above the upper Bollinger Band when RSI is overbought and ADX says the market is ranging. Target smaller than stop, so the win rate has to carry it. Short selling needs a broker and account that allow it.', blurb: 'Fades range-bound spikes (band break, RSI over 70, low ADX).' },
   { n: 'VWAP Stretch Reversion', tf: '5m', dir: 'long', tp: 0.3, sl: 0.4, sz: 0.75, trail: false, syms: ['SPY', 'QQQ', 'NVDA', 'AAPL'], conds: [c_('vwapdist', 'is below', -0.35), c_('rsi', 'is below', 33), c_('adx', 'is below', 30)], fam: 'Mean reversion', basis: 'Buys when price is more than 0.35% below VWAP with RSI oversold and no strong trend, aiming for a partial snap back toward VWAP. Smaller target than stop, so it depends on a high win rate.', blurb: 'Buys a stretch below VWAP in a non-trending market.' },
   { n: 'Volume Breakout Day Trade', tf: '15m', dir: 'long', tp: 0.9, sl: 0.6, sz: 1, trail: true, tpct: 0.4, syms: ['SPY', 'QQQ', 'NVDA', 'AAPL', 'BTC/USD', 'ETH/USD'], conds: [c_('breakout', 'breaks above N-bar high', 20), c_('volume', 'is above average by', 170), c_('adx', 'is above', 20)], fam: 'Breakout', basis: 'Buys a 20-bar high break that comes with a volume surge and a trending market. Fewer trades, a larger target than stop, and a trailing stop to protect open gains. Win rate is usually lower for breakouts, and the payoff ratio does the work.', blurb: 'Breakout with volume and trend confirmation.' },
-  { n: 'Trend Pullback Day Trade (Long)', tf: '15m', dir: 'long', tp: 0.7, sl: 0.5, sz: 1, trail: false, syms: ['SPY', 'QQQ', 'NVDA', 'AAPL', 'BTC/USD', 'ETH/USD'], conds: [{ indicator: 'custom_equation', language: 'native', operator: '', value: 'CLOSE > EMA(50) AND RSI(14) < 40' }, c_('adx', 'is above', 22)], fam: 'Trend', basis: 'In an uptrend (price above its 50 EMA, ADX above 22), buys a short-term RSI dip under 40. A common buy-the-dip structure with a modest reward to risk.', blurb: 'Buys dips inside a strong uptrend.' },
-  { n: 'Trend Pullback Day Trade (Short)', tf: '15m', dir: 'short', tp: 0.7, sl: 0.5, sz: 1, trail: false, syms: ['SPY', 'QQQ', 'NVDA', 'AAPL', 'BTC/USD', 'ETH/USD'], conds: [{ indicator: 'custom_equation', language: 'native', operator: '', value: 'CLOSE < EMA(50) AND RSI(14) > 60' }, c_('adx', 'is above', 22)], fam: 'Trend', basis: 'In a downtrend (price below its 50 EMA, ADX above 22), sells a short-term RSI bounce above 60. Short selling needs a broker and account that allow it.', blurb: 'Sells bounces inside a strong downtrend.' },
+  { n: 'Trend Pullback Day Trade (Long)', tf: '15m', dir: 'long', tp: 0.7, sl: 0.5, sz: 1, trail: false, syms: ['SPY', 'QQQ', 'NVDA', 'AAPL', 'BTC/USD', 'ETH/USD'], conds: [{ indicator: 'custom_equation', language: 'native', operator: '', value: 'CLOSE > EMA(100) AND RSI(14) < 40' }, c_('adx', 'is above', 20)], fam: 'Trend', basis: 'In an uptrend (price above its 100 EMA, ADX above 20), buys a short-term RSI dip under 40. A common buy-the-dip structure with a modest reward to risk.', blurb: 'Buys dips inside a strong uptrend.' },
+  { n: 'Trend Pullback Day Trade (Short)', tf: '15m', dir: 'short', tp: 0.7, sl: 0.5, sz: 1, trail: false, syms: ['SPY', 'QQQ', 'NVDA', 'AAPL', 'BTC/USD', 'ETH/USD'], conds: [{ indicator: 'custom_equation', language: 'native', operator: '', value: 'CLOSE < EMA(100) AND RSI(14) > 60' }, c_('adx', 'is above', 20)], fam: 'Trend', basis: 'In a downtrend (price below its 100 EMA, ADX above 20), sells a short-term RSI bounce above 60. Short selling needs a broker and account that allow it.', blurb: 'Sells bounces inside a strong downtrend.' },
   { n: 'MACD Trend Day Trade', tf: '15m', dir: 'long', tp: 0.8, sl: 0.5, sz: 1, trail: true, tpct: 0.35, syms: ['SPY', 'QQQ', 'NVDA', 'AAPL', 'BTC/USD', 'ETH/USD'], conds: [c_('macd', 'crosses above signal'), c_('adx', 'is above', 25), c_('pricevssma', 'is above')], fam: 'Trend', basis: 'Buys a MACD bullish cross only when trend strength is high and price is above its 20 SMA. Combining the three cuts down on whipsaw crosses.', blurb: 'MACD cross filtered by ADX and price above SMA.' },
   { n: 'Forex Range Reversion (Long)', tf: '15m', dir: 'long', tp: 0.2, sl: 0.25, sz: 1, trail: false, syms: ['EUR/USD', 'GBP/USD', 'USD/JPY', 'AUD/USD'], conds: [c_('bbands', 'price breaks lower band'), c_('rsi', 'is below', 35), c_('adx', 'is below', 25)], fam: 'Mean reversion', basis: 'Buys a lower-band stretch on 15-minute forex when RSI is below 35 and ADX is low. Forex costs are mostly spread. The default backtest fee is higher than most forex spreads, so set your own cost in Settings for a fair result.', blurb: 'Buys range-bound forex dips.' },
   { n: 'Forex Range Reversion (Short)', tf: '15m', dir: 'short', tp: 0.2, sl: 0.25, sz: 1, trail: false, syms: ['EUR/USD', 'GBP/USD', 'USD/JPY', 'AUD/USD'], conds: [c_('bbands', 'price breaks upper band'), c_('rsi', 'is above', 65), c_('adx', 'is below', 25)], fam: 'Mean reversion', basis: 'Sells an upper-band stretch on 15-minute forex when RSI is above 65 and ADX is low. Set your own cost in Settings for a fair backtest.', blurb: 'Fades range-bound forex spikes.' },
-  { n: 'Forex Trend Pullback', tf: '15m', dir: 'long', tp: 0.3, sl: 0.2, sz: 1, trail: false, syms: ['EUR/USD', 'GBP/USD', 'USD/JPY', 'AUD/USD'], conds: [{ indicator: 'custom_equation', language: 'native', operator: '', value: 'CLOSE > EMA(50) AND RSI(14) < 42' }, c_('adx', 'is above', 22)], fam: 'Trend', basis: 'Buys RSI dips inside a forex uptrend (above 50 EMA, ADX above 22) with a 1.5 to 1 reward to risk, so it does not need a very high win rate to break even.', blurb: 'Buys forex dips inside an uptrend.' }
+  { n: 'Forex Trend Pullback', tf: '15m', dir: 'long', tp: 0.3, sl: 0.2, sz: 1, trail: false, syms: ['EUR/USD', 'GBP/USD', 'USD/JPY', 'AUD/USD'], conds: [{ indicator: 'custom_equation', language: 'native', operator: '', value: 'CLOSE > EMA(100) AND RSI(14) < 42' }, c_('adx', 'is above', 20)], fam: 'Trend', basis: 'Buys RSI dips inside a forex uptrend (above 100 EMA, ADX above 20) with a 1.5 to 1 reward to risk, so it does not need a very high win rate to break even.', blurb: 'Buys forex dips inside an uptrend.' }
 );
 
 /* ---------------- US scalping and day-trading library: every idea comes as a Long and a mirrored Short ---------------- */
@@ -2764,9 +2744,9 @@ const TEMPLATE_RECIPES_3 = [];
     0.5, 0.35, 0.75, ['Buys a 12-bar high break on heavy volume in a trending tape.', 'Sells a 12-bar low break on heavy volume in a trending tape.'],
     'Short-range breakouts that come with a volume surge and a rising ADX are the textbook momentum-scalp setup. The volume and ADX filters skip quiet drift where breaks fail.');
   pair('EMA Pullback Scalp', '5m', 'Trend',
-    [[eq('CLOSE > EMA(50) AND RSI(14) < 35'), c_('adx', 'is above', 20)], [eq('CLOSE < EMA(50) AND RSI(14) > 65'), c_('adx', 'is above', 20)]],
-    0.4, 0.3, 0.75, ['Buys a sharp dip inside an up-trend (price above its 50 EMA, RSI under 35).', 'Sells a sharp bounce inside a down-trend (price below its 50 EMA, RSI over 65).'],
-    'Trades with the larger trend and only enters after a short, sharp counter-move, so the stop sits just beyond the pullback. ADX above 20 keeps it out of flat markets.');
+    [[eq('CLOSE > EMA(100) AND RSI(14) < 40'), c_('adx', 'is above', 20)], [eq('CLOSE < EMA(100) AND RSI(14) > 60'), c_('adx', 'is above', 20)]],
+    0.4, 0.3, 0.75, ['Buys a sharp dip inside an up-trend (price above its 100 EMA, RSI under 40).', 'Sells a sharp bounce inside a down-trend (price below its 100 EMA, RSI over 60).'],
+    'Trades with the larger trend (the 100 EMA) and only enters after a short, sharp counter-move, so the stop sits just beyond the pullback. ADX above 20 keeps it out of flat markets.');
   pair('Stochastic Snapback Scalp', '5m', 'Mean reversion',
     [[c_('stochastic', 'is below', 15), c_('rsi', 'is below', 35), c_('adx', 'is below', 25)], [c_('stochastic', 'is above', 85), c_('rsi', 'is above', 65), c_('adx', 'is below', 25)]],
     0.35, 0.35, 0.75, ['Buys an oversold snap in a range-bound market.', 'Sells an overbought spike in a range-bound market.'],
@@ -2882,7 +2862,7 @@ const State = {
   theme: (function () { try { return localStorage.getItem('vtTheme') === 'light' ? 'light' : 'dark'; } catch (e) { return 'dark'; } })(),
   aiAvailable: false, aiLogicCheckResult: null, aiLogicCheckSig: null, aiGenUsedRealAi: false, isAdmin: false, adminCodes: null, codeExportStrategyId: null, learningTab: 'concepts',
   portfolioAgentSuggestions: null, portfolioAgentMeta: null, portfolioAgentLoading: false,
-  builderViewMode: 'flow', // 'flow' | 'form'
+  builderViewMode: (typeof window !== 'undefined' && window.innerWidth < 700) ? 'form' : 'flow', // 'flow' | 'form'; the drag canvas needs width, so phones start on the form
   flowPositions: null, // node id -> {x,y}, reset per strategy edit session
   draft: null,          // strategy being built
   editingId: null,
@@ -2890,6 +2870,7 @@ const State = {
   authMode: /^#signup/.test(location.hash) ? 'signup' : 'login',   // login | signup
   showLanding: !/^#(login|signup)/.test(location.hash),   // public overview before the auth screen
   authError: '',
+  authDraft: {},
   sidebarOpen: false,
   notifOpen: false,
   modal: null,          // { type, payload }
@@ -3117,7 +3098,7 @@ async function handleSignup(name, email, username, password) {
   await storeSet('user:' + username, JSON.stringify(user), true);
   State.user = user; State.session = { username };
   if (!viaBackend) await saveSession();
-  State.authError = ''; State.view = 'dashboard';
+  State.authError = ''; State.authDraft = {}; State.view = 'dashboard';
   render(); toast('Account created. Welcome to VaticTrader!', 'ok');
   loadCommunity(); loadFollows(); updateStreak(); checkAiAvailability(); loadRealLiveStatus(); loadBillingStatus(); loadBrokerHealth(); loadRealizedPnl(); checkAdminAccess();
 }
@@ -3141,7 +3122,7 @@ async function handleLogin(username, password) {
         if (!raw) { State.authError = 'Account data not found.'; render(); return; }
         const user = JSON.parse(raw);
         State.user = user; State.session = { username };
-        State.authError = ''; State.view = 'dashboard';
+        State.authError = ''; State.authDraft = {}; State.view = 'dashboard';
         render(); toast('Welcome back, ' + user.name.split(' ')[0] + '.', 'ok');
         loadCommunity(); loadFollows(); updateStreak(); checkAiAvailability(); loadRealLiveStatus(); loadBillingStatus(); loadBrokerHealth(); loadRealizedPnl(); checkAdminAccess();
         return;
@@ -3153,7 +3134,7 @@ async function handleLogin(username, password) {
   const user = JSON.parse(raw);
   if (user.password !== password) { State.authError = 'Incorrect password.'; render(); return; }
   State.user = user; State.session = { username }; await saveSession();
-  State.authError = ''; State.view = 'dashboard';
+  State.authError = ''; State.authDraft = {}; State.view = 'dashboard';
   render(); toast('Welcome back, ' + user.name.split(' ')[0] + '.', 'ok');
   loadCommunity(); loadFollows(); updateStreak(); checkAiAvailability(); loadRealLiveStatus(); loadBillingStatus(); loadBrokerHealth(); loadRealizedPnl(); checkAdminAccess();
 }
@@ -5234,11 +5215,11 @@ function computeADX(bars, period) {
   // `period` DX values, then recursively smoothed like ATR/RSI above.
   if (dxSeries.length < period) return out;
   let adx = dxSeries.slice(0, period).reduce((a, b) => a + b, 0) / period;
-  const firstAdxIdx = period + period;
+  const firstAdxIdx = period * 2 - 1; // first ADX value sits on the bar that completes the first `period` DX readings
   out[firstAdxIdx] = adx;
   for (let k = period; k < dxSeries.length; k++) {
     adx = (adx * (period - 1) + dxSeries[k]) / period;
-    const barIdx = period + k + 1;
+    const barIdx = period + k;
     if (barIdx < n) out[barIdx] = adx;
   }
   return out;
@@ -6025,8 +6006,10 @@ function simulateStrategyTrades(strat, bars, cache, rnd, costPct) {
   const trades = [];
   let equity = 10000;
   let openPosition = null;
-  const maxHoldBars = 60;
   const trailFrac = trailPctOf(strat) / 100, lev = leverageOf(strat);
+  // A position that has not hit its target or stop is closed after this many bars. Strategies with a trailing stop are
+  // built to ride a trend, so they get a longer cap, otherwise a 20% target on daily bars could never be reached.
+  const maxHoldBars = trailFrac > 0 ? 250 : 60;
   const MIN_EQUITY = 1; // an account effectively wiped out stops trading, rather than
                          // continuing to "open positions" worth $0, this also avoids
                          // a 0/0 division producing NaN in pnlPct further down.
@@ -6294,6 +6277,22 @@ function costClassFor(symbol) {
   if (g.kind === 'equity') return 'intl';
   return COST_DEFAULTS[g.id] ? g.id : 'us';
 }
+
+/* Final pass over the ready-made library, once the default cost table exists.
+   1) Drop any template that cannot realistically beat trading costs: if the round-trip cost eats half the target or more,
+      or the win rate needed just to break even after costs is above 70%, no result on it can be trusted.
+   2) Add honest notes where the engine's models differ from what a trader might assume. */
+(function finaliseTemplates() {
+  for (let i = TEMPLATES.length - 1; i >= 0; i--) {
+    const t = TEMPLATES[i], cd = COST_DEFAULTS[costClassFor(t.symbol)] || COST_DEFAULTS.us, rt = 2 * (cd[0] + cd[1]);
+    const tp = Number(t.takeProfit) || 0, sl = Number(t.stopLoss) || 0;
+    if (!(tp > 0) || !(sl > 0) || rt >= 0.5 * tp || (sl + rt) / (tp + sl) > 0.7) { TEMPLATES.splice(i, 1); continue; }
+    const notes = [];
+    if ((t.entryConditions || []).some(c => c.indicator === 'vwap' || c.indicator === 'vwapdist')) notes.push('VWAP here is a 20-bar rolling VWAP, not the session VWAP drawn on most charts.');
+    if (/\.L$/.test(t.symbol) && t.direction !== 'short') notes.push('Buying UK shares usually attracts 0.5% stamp duty, which the default costs do not include (spread bets and CFDs are exempt).');
+    if (notes.length) t.basis = ((t.basis || '') + ' ' + notes.join(' ')).trim();
+  }
+})();
 function backtestCosts(symbol) {
   const c = State.user && State.user.btCosts;
   const f = (v) => (typeof v === 'number' && isFinite(v) && v >= 0 && v <= 5);
@@ -6835,7 +6834,7 @@ function renderLoginForm() {
   <h2>${t('welcome_back')}</h2>
   <div class="sub">${t('login_subtitle')}</div>
   <form data-form="login">
-    <div class="field"><label>${t('username_label')}</label><input class="input" name="username" placeholder="yourname" autocomplete="username" required></div>
+    <div class="field"><label>${t('username_label')}</label><input class="input" name="username" placeholder="yourname" autocomplete="username" value="${esc((State.authDraft || {}).username || '')}" required></div>
     <div class="field"><label>${t('password_label')}</label><input class="input" type="password" name="password" placeholder="••••••••" autocomplete="current-password" required></div>
     <button class="btn btn-primary btn-block" type="submit">${t('login_button')}</button>
   </form>
@@ -6846,10 +6845,10 @@ function renderSignupForm() {
   <h2>${t('create_account_title')}</h2>
   <div class="sub">${t('create_account_subtitle')}</div>
   <form data-form="signup">
-    <div class="field"><label>${t('full_name_label')}</label><input class="input" name="name" placeholder="Jane Trader" required></div>
-    <div class="field"><label>${t('email_label')}</label><input class="input" type="email" name="email" placeholder="jane@email.com" required></div>
+    <div class="field"><label>${t('full_name_label')}</label><input class="input" name="name" placeholder="Jane Trader" value="${esc((State.authDraft || {}).name || '')}" required></div>
+    <div class="field"><label>${t('email_label')}</label><input class="input" type="email" name="email" placeholder="jane@email.com" value="${esc((State.authDraft || {}).email || '')}" required></div>
     <div class="row">
-      <div class="field"><label>${t('username_label')}</label><input class="input" name="username" placeholder="janetrader" required></div>
+      <div class="field"><label>${t('username_label')}</label><input class="input" name="username" placeholder="janetrader" value="${esc((State.authDraft || {}).username || '')}" required></div>
       <div class="field"><label>${t('password_label')}</label><input class="input" type="password" name="password" placeholder="At least 6 chars" required></div>
     </div>
     <button class="btn btn-primary btn-block" type="submit">${t('create_account_button')}</button>
@@ -11435,7 +11434,7 @@ function renderBuilder() {
             <button type="button" class="btn btn-ghost btn-sm" data-action="nav" data-view="markets">${icon('compass')} Change instrument</button>
           </div>
           <div style="display:flex;gap:8px;margin-top:8px;align-items:center;">
-            <input class="input" id="custom-ticker-input" placeholder="Or type a custom ticker, e.g. XYZ.US" style="flex:1;text-transform:uppercase;" maxlength="20">
+            <input class="input" id="custom-ticker-input" placeholder="Custom ticker, e.g. XYZ.US" style="flex:1;min-width:0;text-transform:uppercase;" maxlength="20">
             <button type="button" class="btn btn-outline btn-sm" data-action="use-custom-ticker">${icon('plus')} Use ticker</button>
           </div>
           <div class="faint" style="font-size:11.5px;margin-top:4px;">Not on our list yet? Type any ticker. It is backtested on real market data if a feed has it, otherwise you will see "no real data". Live trading needs your broker to support it.</div>
@@ -12210,10 +12209,10 @@ function bindEvents() {
 
   // Forms
   const loginForm = root.querySelector('form[data-form="login"]');
-  if (loginForm) loginForm.addEventListener('submit', e => { e.preventDefault(); const f = new FormData(loginForm); handleLogin(f.get('username'), f.get('password')); });
+  if (loginForm) loginForm.addEventListener('submit', e => { e.preventDefault(); const f = new FormData(loginForm); State.authDraft = { username: String(f.get('username') || '') }; handleLogin(f.get('username'), f.get('password')); });
 
   const signupForm = root.querySelector('form[data-form="signup"]');
-  if (signupForm) signupForm.addEventListener('submit', e => { e.preventDefault(); const f = new FormData(signupForm); handleSignup(f.get('name'), f.get('email'), f.get('username'), f.get('password')); });
+  if (signupForm) signupForm.addEventListener('submit', e => { e.preventDefault(); const f = new FormData(signupForm); State.authDraft = { name: String(f.get('name') || ''), email: String(f.get('email') || ''), username: String(f.get('username') || '') }; handleSignup(f.get('name'), f.get('email'), f.get('username'), f.get('password')); });
 
   const brokerForm = root.querySelector('form[data-form="connect-broker"]');
   if (brokerForm) brokerForm.addEventListener('submit', e => {
@@ -14588,7 +14587,7 @@ async function v3FinishLogin(username, token) {
   if (!raw) { State.authError = 'Account data not found.'; State.auth2fa = null; render(); return; }
   const user = JSON.parse(raw);
   State.user = user; State.session = { username }; State.auth2fa = null;
-  State.authError = ''; State.view = 'dashboard';
+  State.authError = ''; State.authDraft = {}; State.view = 'dashboard';
   render(); toast('Welcome back, ' + user.name.split(' ')[0] + '.', 'ok');
   loadCommunity(); loadFollows(); updateStreak(); checkAiAvailability(); loadRealLiveStatus(); loadBillingStatus(); loadBrokerHealth(); loadRealizedPnl(); checkAdminAccess();
 }
