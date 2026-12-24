@@ -4804,6 +4804,152 @@ app.post('/api/settings/disclosure-ack', requireAuth, async (req, res) => {
 });
 
 // ------------------------------------------------------------ notifications API
+// ------------------------------------------------------------ support tickets
+// A signed-in user opens a ticket from Help & support, staff (admins) answer from the Admin screen, and the user
+// is told through notifyUser (in-app, plus email or Telegram if they switched those on). New tickets alert every
+// admin the same way, and also go to SUPPORT_EMAIL when that variable is set.
+const SUPPORT_CATEGORIES = new Set(['account', 'billing', 'broker', 'backtest', 'live', 'bug', 'idea', 'other']);
+const SUPPORT_MAX_OPEN_PER_HOUR = 5;
+function cleanSupportContext(c) {
+  const out = {};
+  if (!c || typeof c !== 'object') return out;
+  for (const k of ['appVersion', 'view', 'plan', 'device', 'language', 'strategy', 'symbol', 'timeframe', 'lastError']) {
+    if (c[k] != null && typeof c[k] !== 'object') out[k] = String(c[k]).slice(0, 200);
+  }
+  return out;
+}
+function supportTicketRow(t) {
+  return { id: t.id, category: t.category, subject: t.subject, status: t.status, unread: !!t.user_unread, createdAt: t.created_at, updatedAt: t.updated_at };
+}
+async function notifyAdminsOfTicket(ticket, username, firstMessage) {
+  try {
+    const admins = await pool.query('SELECT username FROM users WHERE is_admin = true');
+    for (const a of admins.rows) await notifyUser(a.username, 'system', `Support ticket #${ticket.id} from ${username}`, `${ticket.subject}\n\n${String(firstMessage).slice(0, 400)}`, 'admin');
+    if (process.env.SUPPORT_EMAIL) sendEmail(process.env.SUPPORT_EMAIL, `[VaticTrader support] #${ticket.id} ${ticket.subject}`, `From ${username} (${ticket.category})\n\n${firstMessage}`).catch(() => {});
+  } catch (e) { console.error('notifyAdminsOfTicket failed:', e.message); }
+}
+
+// Public: lets the sign-in screen show a contact address to someone who cannot log in. Set SUPPORT_EMAIL to turn it on.
+app.get('/api/support/info', (req, res) => { res.json({ email: process.env.SUPPORT_EMAIL || null }); });
+
+app.post('/api/support/tickets', requireAuth, async (req, res) => {
+  try {
+    const category = SUPPORT_CATEGORIES.has(String(req.body.category)) ? String(req.body.category) : 'other';
+    const subject = String(req.body.subject || '').trim().slice(0, 120);
+    const message = String(req.body.message || '').trim();
+    if (subject.length < 3) return res.status(400).json({ error: 'Please add a short subject.' });
+    if (message.length < 10) return res.status(400).json({ error: 'Please describe the problem in a few more words.' });
+    if (message.length > 4000) return res.status(400).json({ error: 'That message is too long (4000 characters at most).' });
+    const recent = await pool.query("SELECT COUNT(*)::int AS n FROM support_tickets WHERE username=$1 AND created_at > now() - interval '1 hour'", [req.username]);
+    if (recent.rows[0].n >= SUPPORT_MAX_OPEN_PER_HOUR) return res.status(429).json({ error: 'You have sent several requests in the last hour. Please add to an existing ticket, or try again later.' });
+    const ctx = cleanSupportContext(req.body.context);
+    const t = await pool.query('INSERT INTO support_tickets (username, category, subject, context) VALUES ($1,$2,$3,$4) RETURNING *', [req.username, category, subject, JSON.stringify(ctx)]);
+    await pool.query('INSERT INTO support_messages (ticket_id, author_role, author, body) VALUES ($1,$2,$3,$4)', [t.rows[0].id, 'user', req.username, message]);
+    notifyAdminsOfTicket(t.rows[0], req.username, message);
+    res.json({ ok: true, ticket: supportTicketRow(t.rows[0]) });
+  } catch (e) { console.error('support create failed:', e.message); res.status(500).json({ error: 'Could not send your request. Please try again.' }); }
+});
+
+app.get('/api/support/tickets', requireAuth, async (req, res) => {
+  try {
+    const r = await pool.query('SELECT * FROM support_tickets WHERE username=$1 ORDER BY updated_at DESC, id DESC LIMIT 50', [req.username]);
+    res.json({ tickets: r.rows.map(supportTicketRow), unread: r.rows.filter(t => t.user_unread).length });
+  } catch (e) { res.status(500).json({ error: 'Could not load your requests.' }); }
+});
+
+app.get('/api/support/tickets/:id', requireAuth, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    if (!Number.isInteger(id)) return res.status(400).json({ error: 'Bad ticket id.' });
+    const t = await pool.query('SELECT * FROM support_tickets WHERE id=$1 AND username=$2', [id, req.username]);
+    if (!t.rows.length) return res.status(404).json({ error: 'Ticket not found.' });
+    const m = await pool.query('SELECT id, author_role, author, body, created_at FROM support_messages WHERE ticket_id=$1 ORDER BY id', [id]);
+    if (t.rows[0].user_unread) await pool.query('UPDATE support_tickets SET user_unread=false WHERE id=$1', [id]);
+    res.json({ ticket: { ...supportTicketRow(t.rows[0]), unread: false }, messages: m.rows.map(x => ({ id: x.id, role: x.author_role, author: x.author_role === 'staff' ? 'VaticTrader support' : x.author, body: x.body, createdAt: x.created_at })) });
+  } catch (e) { res.status(500).json({ error: 'Could not load that ticket.' }); }
+});
+
+app.post('/api/support/tickets/:id/reply', requireAuth, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    const body = String(req.body.body || '').trim();
+    if (!Number.isInteger(id)) return res.status(400).json({ error: 'Bad ticket id.' });
+    if (body.length < 2) return res.status(400).json({ error: 'Write a message first.' });
+    if (body.length > 4000) return res.status(400).json({ error: 'That message is too long (4000 characters at most).' });
+    const t = await pool.query('SELECT * FROM support_tickets WHERE id=$1 AND username=$2', [id, req.username]);
+    if (!t.rows.length) return res.status(404).json({ error: 'Ticket not found.' });
+    const burst = await pool.query("SELECT COUNT(*)::int AS n FROM support_messages WHERE ticket_id=$1 AND author_role='user' AND created_at > now() - interval '10 minutes'", [id]);
+    if (burst.rows[0].n >= 10) return res.status(429).json({ error: 'Too many messages in a short time. Please wait a few minutes.' });
+    await pool.query('INSERT INTO support_messages (ticket_id, author_role, author, body) VALUES ($1,$2,$3,$4)', [id, 'user', req.username, body]);
+    await pool.query("UPDATE support_tickets SET status='open', staff_unread=true, updated_at=now() WHERE id=$1", [id]);
+    if (t.rows[0].status !== 'open') notifyAdminsOfTicket({ ...t.rows[0], status: 'open' }, req.username, body);
+    res.json({ ok: true });
+  } catch (e) { res.status(500).json({ error: 'Could not send your message.' }); }
+});
+
+app.post('/api/support/tickets/:id/close', requireAuth, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    if (!Number.isInteger(id)) return res.status(400).json({ error: 'Bad ticket id.' });
+    const r = await pool.query("UPDATE support_tickets SET status='closed', updated_at=now() WHERE id=$1 AND username=$2 RETURNING id", [id, req.username]);
+    if (!r.rows.length) return res.status(404).json({ error: 'Ticket not found.' });
+    res.json({ ok: true });
+  } catch (e) { res.status(500).json({ error: 'Could not close that ticket.' }); }
+});
+
+// ---- staff side (admins)
+app.get('/api/admin/support', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const status = ['open', 'answered', 'closed'].includes(String(req.query.status)) ? String(req.query.status) : null;
+    const r = await pool.query(`SELECT t.*, (SELECT body FROM support_messages m WHERE m.ticket_id=t.id ORDER BY m.id DESC LIMIT 1) AS last_body, u.plan_tier
+                                  FROM support_tickets t LEFT JOIN users u ON u.username=t.username
+                                 WHERE ($1::text IS NULL OR t.status=$1) ORDER BY (t.status='open') DESC, t.updated_at DESC LIMIT 200`, [status]);
+    const counts = await pool.query("SELECT status, COUNT(*)::int AS n FROM support_tickets GROUP BY status");
+    const c = { open: 0, answered: 0, closed: 0 }; counts.rows.forEach(x => { c[x.status] = x.n; });
+    res.json({ counts: c, tickets: r.rows.map(t => ({ ...supportTicketRow(t), username: t.username, plan: t.plan_tier, staffUnread: !!t.staff_unread, preview: String(t.last_body || '').slice(0, 160) })) });
+  } catch (e) { console.error('admin support list failed:', e.message); res.status(500).json({ error: 'Could not load tickets.' }); }
+});
+
+app.get('/api/admin/support/:id', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    if (!Number.isInteger(id)) return res.status(400).json({ error: 'Bad ticket id.' });
+    const t = await pool.query('SELECT t.*, u.plan_tier FROM support_tickets t LEFT JOIN users u ON u.username=t.username WHERE t.id=$1', [id]);
+    if (!t.rows.length) return res.status(404).json({ error: 'Ticket not found.' });
+    const m = await pool.query('SELECT id, author_role, author, body, created_at FROM support_messages WHERE ticket_id=$1 ORDER BY id', [id]);
+    if (t.rows[0].staff_unread) await pool.query('UPDATE support_tickets SET staff_unread=false WHERE id=$1', [id]);
+    res.json({ ticket: { ...supportTicketRow(t.rows[0]), username: t.rows[0].username, plan: t.rows[0].plan_tier, context: t.rows[0].context || {} }, messages: m.rows.map(x => ({ id: x.id, role: x.author_role, author: x.author, body: x.body, createdAt: x.created_at })) });
+  } catch (e) { res.status(500).json({ error: 'Could not load that ticket.' }); }
+});
+
+app.post('/api/admin/support/:id/reply', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    const body = String(req.body.body || '').trim();
+    if (!Number.isInteger(id)) return res.status(400).json({ error: 'Bad ticket id.' });
+    if (body.length < 2) return res.status(400).json({ error: 'Write a reply first.' });
+    if (body.length > 4000) return res.status(400).json({ error: 'That reply is too long (4000 characters at most).' });
+    const t = await pool.query('SELECT * FROM support_tickets WHERE id=$1', [id]);
+    if (!t.rows.length) return res.status(404).json({ error: 'Ticket not found.' });
+    const status = req.body.close ? 'closed' : 'answered';
+    await pool.query('INSERT INTO support_messages (ticket_id, author_role, author, body) VALUES ($1,$2,$3,$4)', [id, 'staff', req.username, body]);
+    await pool.query('UPDATE support_tickets SET status=$1, user_unread=true, staff_unread=false, updated_at=now() WHERE id=$2', [status, id]);
+    notifyUser(t.rows[0].username, 'system', `Support replied: ${t.rows[0].subject}`, body.slice(0, 600), 'support');
+    res.json({ ok: true, status });
+  } catch (e) { console.error('admin support reply failed:', e.message); res.status(500).json({ error: 'Could not send the reply.' }); }
+});
+
+app.post('/api/admin/support/:id/status', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    const status = String(req.body.status);
+    if (!Number.isInteger(id) || !['open', 'answered', 'closed'].includes(status)) return res.status(400).json({ error: 'Bad request.' });
+    const r = await pool.query('UPDATE support_tickets SET status=$1, updated_at=now() WHERE id=$2 RETURNING id', [status, id]);
+    if (!r.rows.length) return res.status(404).json({ error: 'Ticket not found.' });
+    res.json({ ok: true });
+  } catch (e) { res.status(500).json({ error: 'Could not update the ticket.' }); }
+});
+
 app.get('/api/notifications', requireAuth, async (req, res) => {
   try {
     const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 30));

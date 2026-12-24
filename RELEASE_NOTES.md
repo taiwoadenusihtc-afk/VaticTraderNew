@@ -1,3 +1,32 @@
+# v12.4: in-app support
+
+Deploy: replace public/index.html, server/server.js and server/schema.sql. The two new tables are created automatically on the next boot (schema.sql runs every start). No new packages.
+Optional: set SUPPORT_EMAIL on Render to receive an email for each new ticket and to show that address on the sign-in screen for people who cannot log in.
+
+What users get
+- "Help & support" in the sidebar (and Ctrl K search). Pick a topic, write a subject and message, send. Their requests are listed with status Open, Answered or Closed, and a dot on unread replies. They can reply, mark a request solved, or reopen a closed one by writing again.
+- A tick box (on by default) sends a small snapshot to help fix it: app version, the page they came from, plan, device and language. Only those fields are accepted by the server; anything else, including passwords or objects, is dropped.
+- Staff replies arrive as a notification (in-app bell, plus email or Telegram if the user turned those on) that opens the request.
+- English and Arabic.
+
+What you get (admin)
+- A "Support inbox" at the top of the Admin screen with Open / Answered / Closed / All filters, the user's plan and the snapshot, and Reply or Reply and close.
+- Every admin is notified of each new ticket or follow-up the same way users are.
+- Users see replies as "VaticTrader support", never the admin's username.
+
+Safety
+- Users can only see and answer their own tickets (404 for anyone else's). Admin routes return 403 to non-admins. Messages are shown as plain text (a hostile message did not run).
+- Limits: 5 new tickets per user per hour, 4000 characters per message, 10 follow-ups per ticket per 10 minutes.
+
+Tested: 31 API checks (access control, validation, privacy, notifications, reopen, rate limit, snapshot whitelist) in tests/support.js, and a browser run with a customer and an admin in separate sessions, on desktop, phone and Arabic. All earlier suites still pass.
+
+Also fixed
+- Test suites no longer fail when run after one another. run.js leaves deployments "watching" in the shared test database, and the next suite's server traded them on the mock broker, adding an extra order. The gate and guard suites now stop leftover deployments first. (Earlier I put this down to a stale mock broker; that was the wrong cause.)
+
+Not covered
+- Real email delivery was not exercised (no mail server here); notifications and the in-app path were.
+- Support needs the live backend; the offline demo mode shows an empty list.
+
 # v12.3: full app check
 
 Deploy: replace public/index.html and server/server.js. No schema change, no new packages.

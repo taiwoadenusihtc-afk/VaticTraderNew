@@ -5,6 +5,7 @@ async function api(path, o = {}, tok) { const r = await fetch(B + path, { method
 const mock = (p, b) => fetch(M + p, { method: b ? 'POST' : 'GET', body: b ? JSON.stringify(b) : undefined }).then(r => r.json());
 (async () => {
   const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: false });
+  await pool.query("UPDATE live_deployments SET status='stopped' WHERE status NOT IN ('stopped','closed','error')").catch(() => {}); // other suites leave deployments running; a fresh server would trade them on the shared mock broker
   const procs = []; const m = spawn('node', ['mock_alpaca.js'], { stdio: 'inherit', cwd: __dirname }); procs.push(m);
   const env = { ...process.env, PORT: '3310', ALPACA_BASE_URL: M, ALPACA_DATA_BASE_URL: M, ALPACA_STREAM_URL: 'ws://127.0.0.1:9102/v2', LIVE_TICK_INTERVAL_MS: '2000', GUARD_INTERVAL_MS: '1500', GUARD_PENDING_MIN_AGE_MS: '1000', GUARD_PENDING_CLEAR_MS: '4000', PGSSLMODE: 'disable', ENCRYPTION_KEY: 'test-key-123' };
   const sv = spawn('node', ['server.js'], { env, stdio: ['ignore', 'pipe', 'pipe'], cwd: process.env.SRV }); procs.push(sv);

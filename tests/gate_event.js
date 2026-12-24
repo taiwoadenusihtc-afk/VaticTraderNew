@@ -9,6 +9,7 @@ const mock = (p, b) => fetch(M + p, { method: b ? 'POST' : 'GET', body: b ? JSON
 const tick = (price) => mock('/ctl/price', { sym: 'TEST', price });
 (async () => {
   const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: false });
+  await pool.query("UPDATE live_deployments SET status='stopped' WHERE status NOT IN ('stopped','closed','error')").catch(() => {}); // other suites leave deployments running; a fresh server would trade them on the shared mock broker
   await pool.query('DELETE FROM live_trade_log').catch(() => {});
   const procs = [];
   const m = spawn('node', ['test/mock_alpaca.js'], { stdio: 'inherit' }); procs.push(m);

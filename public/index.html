@@ -3143,7 +3143,7 @@ async function handleLogout() {
     try { await fetch('/api/auth/logout', { method: 'POST', headers: authHeaders() }); } catch (e) {}
     setAuthToken(null);
   }
-  State.session = null; State.user = null; State.auth2fa = null;
+  State.session = null; State.user = null; State.auth2fa = null; State.support = null;
   try { v3Reset(); V3.owner = null; } catch (e) {}
   await storeDelete('session', false);
   State.view = 'dashboard'; State.authMode = 'login'; State.showLanding = false;
@@ -6838,7 +6838,13 @@ function renderLoginForm() {
     <div class="field"><label>${t('password_label')}</label><input class="input" type="password" name="password" placeholder="••••••••" autocomplete="current-password" required></div>
     <button class="btn btn-primary btn-block" type="submit">${t('login_button')}</button>
   </form>
-  <div class="auth-foot">${t('no_account')} <a href="#" data-action="auth-tab" data-mode="signup" style="color:var(--brand);font-weight:600;">${t('create_one')}</a></div>`;
+  <div class="auth-foot">${t('no_account')} <a href="#" data-action="auth-tab" data-mode="signup" style="color:var(--brand);font-weight:600;">${t('create_one')}</a></div>
+  ${authSupportLine()}`;
+}
+// Someone who cannot sign in cannot open a ticket, so the sign-in screen shows the support address when one is set.
+function authSupportLine() {
+  if (State.supportEmail === undefined) { State.supportEmail = null; fetch('/api/support/info').then(r => r.ok ? r.json() : null).then(d => { if (d && d.email) { State.supportEmail = d.email; if (!State.user) render(); } }).catch(() => {}); }
+  return State.supportEmail ? `<div class="auth-foot" style="margin-top:6px;">${T3("Can't sign in?", 'لا تستطيع تسجيل الدخول؟')} <a href="mailto:${esc(State.supportEmail)}" style="color:var(--brand);font-weight:600;">${esc(State.supportEmail)}</a></div>` : '';
 }
 function renderSignupForm() {
   return `
@@ -6912,7 +6918,7 @@ function renderShell() {
   const u = State.user;
   const initials = (u.name || u.username).split(' ').map(s => s[0]).slice(0, 2).join('').toUpperCase();
   const billing = billingDisplay();
-  const titles = { pbuilder: ['Portfolio Builder', 'Choose a basket, see the allocation and how the rule would have done'], dashboard: [t('nav_dashboard'), t('dashboard_subtitle')], strategies: [t('nav_my_strategies'), 'Create, test and deploy trading rules'], portfolio: ['Portfolio', T3('Your real broker account: balance, positions and results. Nothing simulated.', 'حسابك الحقيقي لدى الوسيط: الرصيد والمراكز والنتائج. لا شيء محاكى.')], builder: [State.editingId ? 'Edit Strategy' : 'New Strategy', 'Define entry rules, risk and exits'], broker: [t('nav_broker'), 'Link accounts to trade on demo or live'], settings: [t('nav_settings'), t('settings_subtitle')], templates: [t('nav_example_strategies'), 'Start from a classic, widely studied rule set'], community: [t('nav_community'), 'Browse and copy strategies from other traders'], markets: [t('nav_markets'), 'Price, crowd lean and instrument analysis'], feed: [t('nav_feed'), 'Activity from traders you follow'], profile: [(State.profileUsername && State.profileUsername !== State.user.username) ? 'Trader Profile' : t('nav_profile'), 'Public identity, bio and published strategies'], achievements: [t('nav_achievements'), 'Level, streak and unlocked badges'], developer: [t('nav_code_export'), 'Export Pine Script & MQL5 code'], detail: [detailStrategy() ? detailStrategy().name : 'Strategy', 'Performance detail & trade log'], learning: [t('nav_learning'), 'Short guides to get you trading smarter'], admin: ['Admin', 'Usage, billing and redemption codes'], journal: [T3('Trade journal', 'سجل التداول'), T3('Every real trade, with the reason it entered', 'كل صفقة حقيقية مع سبب دخولها')], alerts: [T3('Alerts', 'التنبيهات'), T3('Get told when your conditions are met, without deploying', 'احصل على إشعار عند تحقق شروطك دون نشر')] };
+  const titles = { pbuilder: ['Portfolio Builder', 'Choose a basket, see the allocation and how the rule would have done'], dashboard: [t('nav_dashboard'), t('dashboard_subtitle')], strategies: [t('nav_my_strategies'), 'Create, test and deploy trading rules'], portfolio: ['Portfolio', T3('Your real broker account: balance, positions and results. Nothing simulated.', 'حسابك الحقيقي لدى الوسيط: الرصيد والمراكز والنتائج. لا شيء محاكى.')], builder: [State.editingId ? 'Edit Strategy' : 'New Strategy', 'Define entry rules, risk and exits'], broker: [t('nav_broker'), 'Link accounts to trade on demo or live'], settings: [t('nav_settings'), t('settings_subtitle')], templates: [t('nav_example_strategies'), 'Start from a classic, widely studied rule set'], community: [t('nav_community'), 'Browse and copy strategies from other traders'], markets: [t('nav_markets'), 'Price, crowd lean and instrument analysis'], feed: [t('nav_feed'), 'Activity from traders you follow'], profile: [(State.profileUsername && State.profileUsername !== State.user.username) ? 'Trader Profile' : t('nav_profile'), 'Public identity, bio and published strategies'], achievements: [t('nav_achievements'), 'Level, streak and unlocked badges'], developer: [t('nav_code_export'), 'Export Pine Script & MQL5 code'], detail: [detailStrategy() ? detailStrategy().name : 'Strategy', 'Performance detail & trade log'], learning: [t('nav_learning'), 'Short guides to get you trading smarter'], admin: ['Admin', 'Usage, billing, support and redemption codes'], support: [T3('Help & support', 'المساعدة والدعم'), T3('Ask a question or report a problem', 'اطرح سؤالًا أو أبلغ عن مشكلة')], journal: [T3('Trade journal', 'سجل التداول'), T3('Every real trade, with the reason it entered', 'كل صفقة حقيقية مع سبب دخولها')], alerts: [T3('Alerts', 'التنبيهات'), T3('Get told when your conditions are met, without deploying', 'احصل على إشعار عند تحقق شروطك دون نشر')] };
   const [title, crumb] = titles[State.view] || titles.dashboard;
   const unread = (u.activity || []).filter(a => a.ts > (u.lastSeenActivityAt || 0)).length;
   const stratCount = (u.strategies || []).length;
@@ -6947,6 +6953,7 @@ function renderShell() {
           ${navItem('community', 'users', t('nav_community'))}
           ${navItem('feed', 'feed', t('nav_feed'), unread || null)}
           ${navItem('learning', 'target', t('nav_learning'))}
+          ${navItem('support', 'mail', T3('Help & support', 'المساعدة والدعم'), (State.support && State.support.unread) || null)}
         </div>
         <div class="nav-label">${t('account_label')}</div>
         <div class="nav-group">
@@ -7019,6 +7026,192 @@ function renderNotifDropdown() {
     </div>
   </div>`;
 }
+/* ============================= HELP & SUPPORT =============================
+   A signed-in user sends a request, staff answer it from Admin, and the reply arrives as a notification
+   (plus email or Telegram when the user switched those on). The request can carry a small diagnostic
+   snapshot, only what the user leaves ticked: app version, page, plan, device and language. */
+const SUPPORT_APP_VERSION = 'v12.4';
+const SUPPORT_CATEGORIES = [
+  ['account', 'Account or sign-in', 'الحساب وتسجيل الدخول'], ['billing', 'Plan or billing', 'الخطة والفوترة'], ['broker', 'Connecting a broker', 'ربط الوسيط'],
+  ['backtest', 'Backtests or data', 'الاختبار الرجعي والبيانات'], ['live', 'Paper or live trading', 'التداول التجريبي أو الحقيقي'], ['bug', 'Something is broken', 'شيء لا يعمل'],
+  ['idea', 'An idea or request', 'فكرة أو طلب'], ['other', 'Something else', 'أمر آخر']
+];
+function spState() {
+  if (!State.support) State.support = { list: null, unread: 0, openId: null, thread: null, draft: { category: 'other', subject: '', message: '', attach: true }, reply: '', busy: false, error: '', info: null, adminList: null, adminCounts: null, adminFilter: 'open', adminId: null, adminThread: null, adminReply: '', adminBusy: false };
+  return State.support;
+}
+function spStatusBadge(status) {
+  const m = { open: ['badge-info', T3('Open', 'مفتوح')], answered: ['badge-long', T3('Answered', 'تم الرد')], closed: ['badge-dim', T3('Closed', 'مغلق')] }[status] || ['badge-dim', status];
+  return `<span class="badge ${m[0]}">${esc(m[1])}</span>`;
+}
+function spCatLabel(id) { const c = SUPPORT_CATEGORIES.find(x => x[0] === id); return c ? T3(c[1], c[2]) : id; }
+function spWhen(iso) { const t = new Date(iso).getTime(); return isFinite(t) ? timeAgo(t) : ''; }
+async function spLoadInfo() {
+  const S = spState(); if (S.info) return;
+  try { const r = await fetch('/api/support/info'); S.info = r.ok ? await r.json() : { email: null }; } catch (e) { S.info = { email: null }; }
+}
+async function spLoadList(quiet) {
+  const S = spState();
+  if (!State.session || !(await backendAvailable())) { S.list = []; if (!quiet) render(); return; }
+  const before = S.unread, r = await v3api('GET', '/api/support/tickets');
+  if (r.ok) { S.list = r.data.tickets || []; S.unread = r.data.unread || 0; } else if (S.list === null) S.list = [];
+  if (!quiet || State.view === 'support' || S.unread !== before) render();
+}
+async function spOpenTicket(id) {
+  const S = spState(); S.openId = id; S.thread = null; S.reply = ''; S.error = ''; render();
+  const r = await v3api('GET', '/api/support/tickets/' + id);
+  if (r.ok) { S.thread = r.data; const t = (S.list || []).find(x => x.id === id); if (t && t.unread) { t.unread = false; S.unread = Math.max(0, S.unread - 1); } }
+  else { S.openId = null; toast(r.data.error || T3('Could not load that request.', 'تعذر تحميل الطلب.'), 'err'); }
+  render();
+}
+function spContext() {
+  const S = spState(); const c = { appVersion: SUPPORT_APP_VERSION, view: State.supportFrom || '', device: (window.innerWidth < 700 ? 'phone' : 'desktop') + ' · ' + String(navigator.userAgent || '').slice(0, 120), language: State.lang || 'en' };
+  try { const u = v3PlanUsage(); if (u && u.label) c.plan = u.label; } catch (e) {}
+  return c;
+}
+async function spSend() {
+  const S = spState(), d = S.draft; if (S.busy) return;
+  S.error = '';
+  if (d.subject.trim().length < 3) { S.error = T3('Please add a short subject.', 'أضف عنوانًا قصيرًا.'); render(); return; }
+  if (d.message.trim().length < 10) { S.error = T3('Please describe the problem in a few more words.', 'صف المشكلة بكلمات أكثر.'); render(); return; }
+  S.busy = true; render();
+  const r = await v3api('POST', '/api/support/tickets', { category: d.category, subject: d.subject.trim(), message: d.message.trim(), context: d.attach ? spContext() : {} });
+  S.busy = false;
+  if (r.ok) { S.draft = { category: 'other', subject: '', message: '', attach: d.attach }; toast(T3('Request sent. We will reply here.', 'تم إرسال الطلب. سنرد هنا.'), 'ok'); await spLoadList(true); if (r.data.ticket) { spOpenTicket(r.data.ticket.id); return; } }
+  else S.error = r.data.error || T3('Could not send your request.', 'تعذر إرسال طلبك.');
+  render();
+}
+async function spReplySend() {
+  const S = spState(); if (S.busy || !S.openId) return; const body = S.reply.trim();
+  if (body.length < 2) return;
+  S.busy = true; render();
+  const r = await v3api('POST', `/api/support/tickets/${S.openId}/reply`, { body });
+  S.busy = false;
+  if (r.ok) { S.reply = ''; await spLoadList(true); await spOpenTicket(S.openId); return; }
+  toast(r.data.error || T3('Could not send your message.', 'تعذر إرسال رسالتك.'), 'err'); render();
+}
+async function spCloseTicket() {
+  const S = spState(); if (!S.openId) return;
+  const r = await v3api('POST', `/api/support/tickets/${S.openId}/close`);
+  if (r.ok) { toast(T3('Marked as solved.', 'تم وضع علامة تم الحل.'), 'ok'); await spLoadList(true); await spOpenTicket(S.openId); } else toast(r.data.error || 'Error', 'err');
+}
+function spThreadHtml(thread, isAdmin) {
+  if (!thread) return `<div style="text-align:center;padding:40px;"><div class="spinner-sm" style="margin:0 auto;"></div></div>`;
+  return `<div style="display:flex;flex-direction:column;gap:10px;margin:12px 0 14px;">${thread.messages.map(m => {
+    const mine = isAdmin ? m.role === 'staff' : m.role === 'user';
+    return `<div style="align-self:${mine ? 'flex-end' : 'flex-start'};max-width:min(640px,92%);background:${mine ? 'var(--brand-bg)' : 'var(--panel-alt)'};border:1px solid var(--border);border-radius:12px;padding:10px 13px;">
+      <div class="faint" style="font-size:11px;margin-bottom:4px;">${esc(m.author)} · ${esc(spWhen(m.createdAt))}</div>
+      <div style="white-space:pre-wrap;word-break:break-word;font-size:13.5px;line-height:1.5;">${esc(m.body)}</div></div>`;
+  }).join('')}</div>`;
+}
+function renderSupport() {
+  const S = spState();
+  if (S.list === null) { spLoadList(); spLoadInfo(); return `<div class="panel panel-pad" style="text-align:center;padding:60px 24px;"><div class="spinner-sm" style="margin:0 auto 12px;"></div></div>`; }
+  const mail = S.info && S.info.email ? `<p class="faint" style="font-size:12.5px;margin-top:12px;">${T3('Prefer email?', 'تفضل البريد؟')} <a href="mailto:${esc(S.info.email)}">${esc(S.info.email)}</a></p>` : '';
+  if (S.openId) {
+    const th = S.thread, tk = th && th.ticket; const closed = tk && tk.status === 'closed';
+    return `<div class="panel panel-pad">
+      <button class="btn btn-ghost btn-sm" data-action="sp-back">${icon('back')} ${T3('All requests', 'كل الطلبات')}</button>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;"><h3 style="margin:0;">${esc(tk ? tk.subject : '…')}</h3>${tk ? spStatusBadge(tk.status) : ''}</div>
+      ${tk ? `<div class="faint" style="font-size:12px;margin-top:4px;">${esc(spCatLabel(tk.category))} · #${tk.id}</div>` : ''}
+      ${spThreadHtml(th, false)}
+      ${th ? `<div class="field"><textarea class="input" rows="3" maxlength="4000" data-sp-field="reply" placeholder="${esc(closed ? T3('Write here to reopen this request', 'اكتب هنا لإعادة فتح الطلب') : T3('Write a reply', 'اكتب ردًا'))}">${esc(S.reply)}</textarea></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn btn-primary" data-action="sp-reply" ${S.busy ? 'disabled' : ''}>${icon('send')} ${closed ? T3('Reopen and send', 'إعادة الفتح وإرسال') : T3('Send', 'إرسال')}</button>
+      ${!closed ? `<button class="btn btn-outline" data-action="sp-close">${icon('check')} ${T3('Mark as solved', 'تم الحل')}</button>` : ''}</div>` : ''}
+    </div>`;
+  }
+  const d = S.draft;
+  return `
+  <div class="panel panel-pad" style="margin-bottom:16px;">
+    <div class="panel-head"><h3>${icon('mail')} ${T3('Contact support', 'تواصل مع الدعم')}</h3></div>
+    <p class="muted" style="margin:0 0 12px;font-size:13.5px;">${T3('Tell us what happened and we will answer here. You will get a notification when we reply. For quick answers, the <a href="#" data-action="nav" data-view="learning">Learn guides</a> cover the common questions.', 'أخبرنا بما حدث وسنرد هنا. ستصلك إشعارات عند الرد. للإجابات السريعة، تغطي <a href="#" data-action="nav" data-view="learning">أدلة التعلم</a> الأسئلة الشائعة.')}</p>
+    <div class="field"><label>${T3('Topic', 'الموضوع')}</label><select class="select" data-sp-field="category">${SUPPORT_CATEGORIES.map(c => `<option value="${c[0]}" ${d.category === c[0] ? 'selected' : ''}>${esc(T3(c[1], c[2]))}</option>`).join('')}</select></div>
+    <div class="field"><label>${T3('Subject', 'العنوان')}</label><input class="input" maxlength="120" data-sp-field="subject" value="${esc(d.subject)}" placeholder="${esc(T3('e.g. My backtest shows no data for QNB', 'مثال: الاختبار الرجعي لا يعرض بيانات'))}"></div>
+    <div class="field"><label>${T3('What happened?', 'ماذا حدث؟')}</label><textarea class="input" rows="5" maxlength="4000" data-sp-field="message" placeholder="${esc(T3('What you did, what you expected, and what you saw instead.', 'ما فعلته، وما توقعته، وما رأيته بدلًا من ذلك.'))}">${esc(d.message)}</textarea></div>
+    <label style="display:flex;gap:8px;align-items:flex-start;font-size:12.5px;margin:2px 0 12px;"><input type="checkbox" data-sp-field="attach" ${d.attach ? 'checked' : ''} style="margin-top:2px;"><span class="muted">${T3('Include basics to help us fix it: app version, the page you came from, your plan, device and language. Never your password, keys or strategies.', 'أرفق معلومات أساسية لمساعدتنا: إصدار التطبيق والصفحة وخطتك وجهازك ولغتك. لا نرسل كلمة المرور أو المفاتيح أو استراتيجياتك أبدًا.')}</span></label>
+    ${S.error ? `<div class="faint" style="color:var(--short);font-size:12.5px;margin-bottom:10px;">${esc(S.error)}</div>` : ''}
+    <button class="btn btn-primary" data-action="sp-send" ${S.busy ? 'disabled' : ''}>${icon('send')} ${S.busy ? T3('Sending…', 'جارٍ الإرسال…') : T3('Send request', 'إرسال الطلب')}</button>
+    ${mail}
+  </div>
+  <div class="panel panel-pad">
+    <div class="panel-head"><h3>${T3('Your requests', 'طلباتك')}</h3></div>
+    ${S.list.length ? S.list.map(t => `<div class="activity-item" data-action="sp-open" data-id="${t.id}" style="cursor:pointer;display:flex;align-items:center;gap:10px;">
+      <div style="flex:1;min-width:0;"><div style="font-weight:600;${t.unread ? '' : 'font-weight:500;'}white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${t.unread ? '<span class="v3-dot" style="display:inline-block;margin-inline-end:6px;"></span>' : ''}${esc(t.subject)}</div>
+      <div class="faint" style="font-size:12px;">${esc(spCatLabel(t.category))} · ${esc(spWhen(t.updatedAt))}</div></div>${spStatusBadge(t.status)}</div>`).join('') : `<p class="faint" style="margin:0;">${T3('No requests yet.', 'لا توجد طلبات بعد.')}</p>`}
+  </div>`;
+}
+/* ---- staff inbox (Admin screen) ---- */
+async function spAdminLoad() {
+  const S = spState(); const r = await v3api('GET', '/api/admin/support' + (S.adminFilter && S.adminFilter !== 'all' ? '?status=' + S.adminFilter : ''));
+  if (r.ok) { S.adminList = r.data.tickets || []; S.adminCounts = r.data.counts || null; } else S.adminList = [];
+  render();
+}
+async function spAdminOpen(id) {
+  const S = spState(); S.adminId = id; S.adminThread = null; S.adminReply = ''; render();
+  const r = await v3api('GET', '/api/admin/support/' + id); if (r.ok) S.adminThread = r.data; else { S.adminId = null; toast(r.data.error || 'Error', 'err'); }
+  render();
+}
+async function spAdminReply(close) {
+  const S = spState(); if (S.adminBusy || !S.adminId || S.adminReply.trim().length < 2) return;
+  S.adminBusy = true; render();
+  const r = await v3api('POST', `/api/admin/support/${S.adminId}/reply`, { body: S.adminReply.trim(), close: !!close });
+  S.adminBusy = false;
+  if (r.ok) { S.adminReply = ''; toast(close ? 'Reply sent and ticket closed.' : 'Reply sent.', 'ok'); await spAdminOpen(S.adminId); spAdminLoad(); return; }
+  toast(r.data.error || 'Could not send the reply.', 'err'); render();
+}
+function renderAdminSupport() {
+  const S = spState();
+  if (S.adminList === null) { spAdminLoad(); return `<div class="panel panel-pad" style="margin-bottom:20px;"><div class="panel-head"><h3>${icon('mail')} Support inbox</h3></div><p class="muted">Loading…</p></div>`; }
+  const c = S.adminCounts || { open: 0, answered: 0, closed: 0 };
+  if (S.adminId) {
+    const th = S.adminThread, tk = th && th.ticket;
+    return `<div class="panel panel-pad" style="margin-bottom:20px;">
+      <button class="btn btn-ghost btn-sm" data-action="sp-adm-back">${icon('back')} Inbox</button>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;"><h3 style="margin:0;">${esc(tk ? tk.subject : '…')}</h3>${tk ? spStatusBadge(tk.status) : ''}</div>
+      ${tk ? `<div class="faint" style="font-size:12px;margin-top:4px;">@${esc(tk.username)} · ${esc(tk.plan || 'free')} plan · ${esc(spCatLabel(tk.category))} · #${tk.id}</div>
+      ${tk.context && Object.keys(tk.context).length ? `<div class="faint" style="font-size:11.5px;margin-top:6px;">${Object.entries(tk.context).map(([k, v]) => `${esc(k)}: ${esc(v)}`).join(' · ')}</div>` : ''}` : ''}
+      ${spThreadHtml(th, true)}
+      ${th ? `<div class="field"><textarea class="input" rows="4" maxlength="4000" data-sp-field="adminReply" placeholder="Reply to ${esc(tk.username)}">${esc(S.adminReply)}</textarea></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn btn-primary" data-action="sp-adm-reply" ${S.adminBusy ? 'disabled' : ''}>${icon('send')} Reply</button><button class="btn btn-outline" data-action="sp-adm-reply-close" ${S.adminBusy ? 'disabled' : ''}>${icon('check')} Reply and close</button></div>` : ''}
+    </div>`;
+  }
+  return `<div class="panel panel-pad" style="margin-bottom:20px;">
+    <div class="panel-head"><h3>${icon('mail')} Support inbox</h3><div style="display:flex;gap:6px;flex-wrap:wrap;">${['open', 'answered', 'closed', 'all'].map(f => `<button class="btn btn-sm ${S.adminFilter === f ? 'btn-primary' : 'btn-outline'}" data-action="sp-adm-filter" data-status="${f}">${f[0].toUpperCase() + f.slice(1)}${f !== 'all' ? ' (' + (c[f] || 0) + ')' : ''}</button>`).join('')}</div></div>
+    ${S.adminList.length ? S.adminList.map(t => `<div class="activity-item" data-action="sp-adm-open" data-id="${t.id}" style="cursor:pointer;display:flex;align-items:center;gap:10px;">
+      <div style="flex:1;min-width:0;"><div style="font-weight:${t.staffUnread ? 700 : 500};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${t.staffUnread ? '<span class="v3-dot" style="display:inline-block;margin-inline-end:6px;"></span>' : ''}${esc(t.subject)}</div>
+      <div class="faint" style="font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">@${esc(t.username)} · ${esc(t.plan || 'free')} · ${esc(spCatLabel(t.category))} · ${esc(spWhen(t.updatedAt))}${t.preview ? ' · ' + esc(t.preview) : ''}</div></div>${spStatusBadge(t.status)}</div>`).join('') : '<p class="faint" style="margin:0;">Nothing here.</p>'}
+  </div>`;
+}
+// Every way into the Support screen (sidebar, notification, search) starts from a fresh load, so a reply that arrived while a thread was open is shown.
+function spEnter() { const S = spState(); S.openId = null; S.thread = null; S.list = null; S.error = ''; if (State.view !== 'support') State.supportFrom = State.view; }
+function supportClick(action, el) {
+  const S = spState(), A = (k) => el.getAttribute(k);
+  switch (action) {
+    case 'sp-send': spSend(); return true;
+    case 'sp-open': spOpenTicket(parseInt(A('data-id'), 10)); return true;
+    case 'sp-back': S.openId = null; S.thread = null; render(); spLoadList(true); return true;
+    case 'sp-reply': spReplySend(); return true;
+    case 'sp-close': spCloseTicket(); return true;
+    case 'sp-adm-filter': S.adminFilter = A('data-status') || 'open'; S.adminList = null; S.adminId = null; render(); return true;
+    case 'sp-adm-open': spAdminOpen(parseInt(A('data-id'), 10)); return true;
+    case 'sp-adm-back': S.adminId = null; S.adminThread = null; S.adminList = null; render(); return true;
+    case 'sp-adm-reply': spAdminReply(false); return true;
+    case 'sp-adm-reply-close': spAdminReply(true); return true;
+  }
+  return false;
+}
+// Keep what the person has typed when the screen redraws.
+document.addEventListener('input', (e) => {
+  const f = e.target && e.target.getAttribute && e.target.getAttribute('data-sp-field'); if (!f) return;
+  const S = spState();
+  if (f === 'reply') S.reply = e.target.value; else if (f === 'adminReply') S.adminReply = e.target.value;
+  else if (f === 'attach') S.draft.attach = !!e.target.checked; else if (f === 'category' || f === 'subject' || f === 'message') S.draft[f] = e.target.value;
+});
+document.addEventListener('change', (e) => {
+  const f = e.target && e.target.getAttribute && e.target.getAttribute('data-sp-field'); if (!f) return;
+  const S = spState(); if (f === 'attach') S.draft.attach = !!e.target.checked; else if (f === 'category') S.draft.category = e.target.value;
+});
+
 function renderView() {
   switch (State.view) {
     case 'strategies': return renderStrategies();
@@ -7037,6 +7230,7 @@ function renderView() {
     case 'detail': return renderDetail();
     case 'learning': return renderLearning();
     case 'admin': return renderAdmin();
+    case 'support': return renderSupport();
     case 'journal': return v3JournalView();
     case 'alerts': return v3AlertsView();
     default: return renderDashboard();
@@ -8173,12 +8367,13 @@ async function loadAdminUsage() {
 }
 function renderAdmin() {
   if (State.adminCodes === null) {
-    return `${renderAdminUsage()}${v5StripePanel()}<div class="panel panel-pad" style="text-align:center;padding:60px 24px;"><div class="spinner-sm" style="margin:0 auto 12px;"></div><p class="muted">Loading redemption codes…</p></div>`;
+    return `${renderAdminSupport()}${renderAdminUsage()}${v5StripePanel()}<div class="panel panel-pad" style="text-align:center;padding:60px 24px;"><div class="spinner-sm" style="margin:0 auto 12px;"></div><p class="muted">Loading redemption codes…</p></div>`;
   }
   const codes = State.adminCodes;
   const now = Date.now();
   const totalRedemptions = codes.reduce((sum, c) => sum + c.uses.length, 0);
   return `
+  ${renderAdminSupport()}
   ${renderAdminUsage()}
   ${v5StripePanel()}
   <div class="grid-4" style="margin-bottom:20px;">
@@ -12741,12 +12936,13 @@ function onDelegatedClick(e) {
     case 'nav': {
       const view = el.getAttribute('data-view');
       if (view === 'feed' && el.getAttribute('data-tab')) State.feedTab = el.getAttribute('data-tab');
+      if (view === 'support') spEnter();
       State.view = view; State.sidebarOpen = false; State.modal = null; window.scrollTo(0, 0);
       if (view === 'community' && State.community === null) { loadCommunity(); }
       if (view === 'markets' && State.community === null) { loadCommunity(); }
       if (view === 'feed' && State.community === null) { loadCommunity(); }
       if (view === 'broker' && State.waitlist === null) { loadWaitlist(); }
-      if (view === 'admin') { loadAdminCodes(); loadAdminUsage(); }
+      if (view === 'admin') { loadAdminCodes(); loadAdminUsage(); const S = spState(); S.adminList = null; S.adminId = null; }
       if (view === 'dashboard') { loadRealLiveStatus(); loadBrokerHealth(); loadRealPortfolio(); }
       if (view === 'portfolio') { loadRealLiveStatus(); loadRealPortfolio(); pfLoadTrades(); pfLoadSimTrades(true); }
       if (view === 'achievements') {
@@ -13681,7 +13877,7 @@ function paletteItems() {
   page('portfolio', 'Portfolio', 'chartBars', 'G P'); page('broker', 'Brokers', 'broker', 'G B'); page('developer', 'Export code', 'code');
   page('templates', 'Ready-made strategies', 'layers'); page('community', 'Community', 'users', 'G C'); page('feed', 'Following', 'feed');
   page('journal', 'Journal', 'book'); page('alerts', 'Alerts', 'bell');
-  page('achievements', 'Achievements', 'star'); page('settings', 'Settings', 'settings'); page('profile', 'My profile', 'user'); page('learning', 'Learn', 'book', 'G L');
+  page('support', 'Help & support', 'mail'); page('achievements', 'Achievements', 'star'); page('settings', 'Settings', 'settings'); page('profile', 'My profile', 'user'); page('learning', 'Learn', 'book', 'G L');
   if (State.isAdmin) page('admin', 'Admin', 'shield');
   const act = (label, ic, run, sub) => items.push({ g: 'Actions', label, ic, sub: sub || '', run });
   act('New strategy', 'plus', () => paletteRun('new-strategy'), 'N');
@@ -13829,6 +14025,7 @@ async function v3LoadInbox() {
   if (prevMax !== null) list.filter(n => n.id > prevMax && !n.read_at && n.kind !== 'system').slice(0, 3).reverse().forEach(n => toast(n.title, n.kind === 'risk' || n.kind === 'broker' ? 'err' : 'info'));
   V3.inbox = { list, unread: r.data.unread || 0, seenMax: Math.max(maxId, prevMax || 0) };
   v3UpdateBell();
+  try { if (State.view !== 'support') spLoadList(true); } catch (e) {}
 }
 function v3UpdateBell() {
   const btn = document.querySelector('[data-action="toggle-notif"]'); if (!btn) return;
@@ -14730,11 +14927,11 @@ async function v3SaveSettings(patch, okMsg) {
   render(); return r.ok;
 }
 function v3GoView(link) {
-  const map = { alerts: 'alerts', journal: 'journal', dashboard: 'dashboard', portfolio: 'portfolio', broker: 'broker', strategies: 'strategies' };
-  State.notifOpen = false; if (map[link]) State.view = map[link]; render();
+  const map = { alerts: 'alerts', journal: 'journal', dashboard: 'dashboard', portfolio: 'portfolio', broker: 'broker', strategies: 'strategies', support: 'support', admin: 'admin' };
+  State.notifOpen = false; if (map[link] === 'support') spEnter(); if (map[link]) State.view = map[link]; render();
 }
 function v3Click(action, el) {
-  if (v3V4Click(action, el) || v5Click(action, el) || v7Click(action, el)) return true;
+  if (v3V4Click(action, el) || v5Click(action, el) || v7Click(action, el) || supportClick(action, el)) return true;
   const A = (k) => el.getAttribute(k);
   switch (action) {
     case 'toggle-notif': setTimeout(() => { v3LoadInbox().then(() => { if (State.notifOpen) render(); }); }, 0); return false;

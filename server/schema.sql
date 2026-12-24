@@ -435,3 +435,28 @@ CREATE TABLE IF NOT EXISTS strategy_gates (
   updated_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (username, strategy_id)
 );
+
+-- In-app support: a user opens a ticket, staff (admins) reply, the user is notified.
+CREATE TABLE IF NOT EXISTS support_tickets (
+  id           SERIAL PRIMARY KEY,
+  username     TEXT NOT NULL REFERENCES users(username) ON DELETE CASCADE,
+  category     TEXT NOT NULL DEFAULT 'other',
+  subject      TEXT NOT NULL,
+  status       TEXT NOT NULL DEFAULT 'open',      -- open | answered | closed
+  context      JSONB NOT NULL DEFAULT '{}'::jsonb, -- small diagnostic snapshot the user agreed to send
+  user_unread  BOOLEAN NOT NULL DEFAULT false,    -- staff replied and the user has not opened it yet
+  staff_unread BOOLEAN NOT NULL DEFAULT true,     -- user wrote and staff have not opened it yet
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_support_tickets_user ON support_tickets(username, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_support_tickets_status ON support_tickets(status, updated_at DESC);
+CREATE TABLE IF NOT EXISTS support_messages (
+  id          SERIAL PRIMARY KEY,
+  ticket_id   INTEGER NOT NULL REFERENCES support_tickets(id) ON DELETE CASCADE,
+  author_role TEXT NOT NULL,                      -- user | staff
+  author      TEXT NOT NULL,
+  body        TEXT NOT NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_support_messages_ticket ON support_messages(ticket_id, id);
