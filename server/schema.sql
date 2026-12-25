@@ -460,3 +460,15 @@ CREATE TABLE IF NOT EXISTS support_messages (
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_support_messages_ticket ON support_messages(ticket_id, id);
+
+-- Screenshots attached to support messages (small PNG/JPEG/WebP, checked by content).
+CREATE TABLE IF NOT EXISTS support_attachments (
+  id          SERIAL PRIMARY KEY,
+  ticket_id   INTEGER NOT NULL REFERENCES support_tickets(id) ON DELETE CASCADE,
+  message_id  INTEGER NOT NULL REFERENCES support_messages(id) ON DELETE CASCADE,
+  mime        TEXT NOT NULL,
+  size        INTEGER NOT NULL,
+  data        BYTEA NOT NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_support_attachments_ticket ON support_attachments(ticket_id);

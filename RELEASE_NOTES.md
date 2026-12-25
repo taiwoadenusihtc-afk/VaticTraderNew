@@ -1,7 +1,54 @@
+# v12.7: Robinhood (crypto), screenshots in support, support email status, offline message
+
+Deploy: replace public/index.html, server/server.js, server/schema.sql and add server/brokers_robinhood.js. The schema adds one table (support_attachments) and is applied automatically at start-up. Keep your existing server/brokers_ext.js.
+
+Robinhood (crypto only)
+- Robinhood can now be connected using its official Crypto Trading API (US crypto customers). Paste the API key and the base64 private key; VaticTrader reads your crypto buying power. Read only: Robinhood has no practice mode or test order, so there is no test button, and strategies do not trade through it. Robinhood has no public stock or options API, so those cannot be connected.
+- NOT tested against Robinhood's live service (it is not reachable from the build environment). It is tested against a local stand-in that checks the Ed25519 signature the way Robinhood documents it (tests/robinhood.js, 8 checks). Please try it once with a real key and tell us if Robinhood rejects it.
+- The Arabic text for the new Help answer has not been reviewed by a native speaker.
+
+Support: "not covered" items closed
+- Screenshots: up to 3 images per message (PNG, JPEG, WebP) on a new request and on replies. The app shrinks them to under 350 KB; the server re-checks size and content type (by file signature, not by name) and stores them in the database. Only the ticket owner and admins can open them (served with nosniff and a sandbox policy). Staff cannot attach images yet.
+- Admin inbox shows whether ticket email is on, says what is missing if not, and has a "Send a test email" button. Email was tested against a stand-in Resend server (new ticket, reopening reply, test mail); a real inbox delivery still needs your Resend setup.
+- Offline: Help & support shows a clear "needs a connection" notice with Try again, keeps the draft, and the broker guide still works.
+- New checks: tests/support2.js (24 checks) and the browser run (15 checks).
+
+Known: tests/gate_event.js fails on dates with no central-bank rate decision nearby (last listed 17 Dec 2026; the list ends 31 Dec 2026). It depends on today's date, not on this release.
+
+# v12.6: brokers explained in Help, clearer broker cards
+
+Deploy: replace public/index.html only.
+- Help & support now opens with a "Brokers: what works and why" guide: why only Alpaca trades automatically, what the three levels mean, whether Robinhood can be connected, and a table of every connectable broker with its level. It links to the contact form (topic "Connecting a broker").
+- Connected broker cards no longer repeat "automated live trading runs through Alpaca today". They show the level plus a "Why no auto-trading?" link to the guide, and the card note now says plainly that strategies cannot trade through that broker yet.
+- Robinhood's description was wrong ("no public API at all"). Robinhood has an official Crypto Trading API for US crypto customers, but no public stock or options API. Corrected on its card and in the guide. It remains under Coming soon (no connection built).
+
+# v12.5: Real-data tested strategies (added alongside the library)
+
+Deploy: replace public/index.html only. No server, schema or package changes. The 767 existing ready-made strategies are untouched (checked: identical content before and after).
+
+What users get
+- A new "Real-data tested" group in Ready-made strategies: 21 daily-chart, long-only strategies, with a callout on the starter page and a style chip. Each card's "Why it is used" lists the numbers it was tested on, after costs, and the caveats.
+- S&P 500 (US500) and Nasdaq (NAS100): EMA 20/50 trend rider, 55/100-day breakout, dip buy (RSI 40); US500 also Bollinger dip.
+- Gold: 20-day and 55-day trend breakouts. Bitcoin: 55-day and 20-day trend breakouts.
+- GBP/USD and EUR/USD: dip buy (RSI 40). Large US stocks: dip buy (RSI 45) on AAPL, MSFT, NVDA, GOOGL, AMZN, KO, MCD, CSCO.
+- Trend strategies use a trailing stop 2.5 times the market's typical daily range and an out-of-reach profit target; dip buys use a 2.5x range stop and a 1x or 2x target. Risk per trade is 2%.
+
+What was tested (real data, the app's own engine and costs)
+- Rules were designed on an early slice (2005-2012; BTC 2013-2019) and then checked on later years (2013-May 2020; BTC 2020-Jan 2025). Average per trade after costs, in R (1R = amount risked): S&P 500 +0.16 to +0.40R, Nasdaq +0.23 to +0.49R, gold +0.18 to +0.24R, GBP/USD +0.37R, EUR/USD +0.37R, BTC +1.1R (weaker in the unseen years, +0.5 to +0.7R). All stay positive with costs doubled.
+- About 490 US stocks, dip buy RSI 45: +0.24R (2013-2015) and +0.30R (2016-Feb 2018), 63-65% of stocks profitable in each. One bull market, so expect less in a falling one.
+- Entry rules usually added edge over "price above the 200-day average with the same exits" (Bitcoin +0.6R, FX dip buys +0.33 to +0.36R, S&P Bollinger dip +0.33R). Breakouts on stocks did not beat that baseline, so none are offered for stocks.
+
+What did not survive (and is not offered)
+- Short versions, 4-hour versions (the same rules lost money on 4-hour S&P 500 and Nasdaq), trend rules on EUR/USD and GBP/USD, dip buys on Bitcoin. Dropped after the app's own last-30% check flagged them: EUR/USD RSI 45, BTC EMA 10/30. Large stocks whose own record was weak (HD, PG, PEP, COST, WMT, ORCL) were left out, so the single-stock records are flattering.
+
+Honest limits
+- Per-market trade counts are modest (about 30 to 70 over 15 years) and the later window also informed which pairs shipped. These are tendencies, not promises. Risk 2% per trade earns little in absolute terms on the S&P 500 (roughly 1 to 3 percent a year); Bitcoin is where the large numbers are, and that came from an exceptional decade.
+- research/ holds the scripts and results tables. The data itself is not included.
+
 # v12.4: in-app support
 
 Deploy: replace public/index.html, server/server.js and server/schema.sql. The two new tables are created automatically on the next boot (schema.sql runs every start). No new packages.
-Optional: set SUPPORT_EMAIL on Render to receive an email for each new ticket and to show that address on the sign-in screen for people who cannot log in.
+Correction (v12.7): ticket email needs SUPPORT_EMAIL *and* RESEND_API_KEY, plus a MAIL_FROM on a domain verified at Resend. SUPPORT_EMAIL alone only shows the address on the sign-in screen.
 
 What users get
 - "Help & support" in the sidebar (and Ctrl K search). Pick a topic, write a subject and message, send. Their requests are listed with status Open, Answered or Closed, and a dot on unread replies. They can reply, mark a request solved, or reopen a closed one by writing again.

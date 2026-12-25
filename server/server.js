@@ -4570,6 +4570,7 @@ BrokerAdapters.etoro = {
 function getBrokerAdapter(brokerId) { return BrokerAdapters[brokerId] || null; }
 
 // More brokers (Binance, Kraken, Coinbase, Trading 212, IG, IBKR gateway, Saxo, Schwab, TradeStation). Connect/account/test only, no automated execution.
+require('./brokers_robinhood')({ BrokerAdapters });
 require('./brokers_ext')({ BrokerAdapters, pool, encryptSecret, decryptSecret, app, requireAuth, assertPublicHttpsUrl, APP_BASE_URL });
 
 // ---------------------------------------------------------- generic routes
@@ -4821,16 +4822,62 @@ function cleanSupportContext(c) {
 function supportTicketRow(t) {
   return { id: t.id, category: t.category, subject: t.subject, status: t.status, unread: !!t.user_unread, createdAt: t.created_at, updatedAt: t.updated_at };
 }
-async function notifyAdminsOfTicket(ticket, username, firstMessage) {
+async function notifyAdminsOfTicket(ticket, username, firstMessage, nFiles) {
   try {
     const admins = await pool.query('SELECT username FROM users WHERE is_admin = true');
     for (const a of admins.rows) await notifyUser(a.username, 'system', `Support ticket #${ticket.id} from ${username}`, `${ticket.subject}\n\n${String(firstMessage).slice(0, 400)}`, 'admin');
-    if (process.env.SUPPORT_EMAIL) sendEmail(process.env.SUPPORT_EMAIL, `[VaticTrader support] #${ticket.id} ${ticket.subject}`, `From ${username} (${ticket.category})\n\n${firstMessage}`).catch(() => {});
+    if (process.env.SUPPORT_EMAIL) sendEmail(process.env.SUPPORT_EMAIL, `[VaticTrader support] #${ticket.id} ${ticket.subject}`, `From ${username} (${ticket.category})\n\n${firstMessage}${nFiles ? `\n\n[${nFiles} screenshot${nFiles > 1 ? 's' : ''} attached in the app]` : ''}\n\nReply inside VaticTrader: Admin, Support inbox.`).catch(() => {});
   } catch (e) { console.error('notifyAdminsOfTicket failed:', e.message); }
 }
 
 // Public: lets the sign-in screen show a contact address to someone who cannot log in. Set SUPPORT_EMAIL to turn it on.
 app.get('/api/support/info', (req, res) => { res.json({ email: process.env.SUPPORT_EMAIL || null }); });
+
+// ---- screenshots on support messages: png / jpeg / webp, checked by content not by name, small, stored in the database ----
+const SUPPORT_IMG_MAX = 450 * 1024, SUPPORT_IMG_COUNT = 3;
+function sniffImage(b) {
+  if (b.length > 12 && b.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'))) return 'image/png';
+  if (b.length > 12 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
+  if (b.length > 12 && b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP') return 'image/webp';
+  return null;
+}
+function parseSupportAttachments(raw) {
+  if (raw === undefined || raw === null) return { files: [] };
+  if (!Array.isArray(raw)) return { error: 'Attachments are not valid.' };
+  if (raw.length > SUPPORT_IMG_COUNT) return { error: `You can attach up to ${SUPPORT_IMG_COUNT} screenshots.` };
+  const files = [];
+  for (const a of raw) {
+    const s = String((a && a.data) || '').replace(/^data:[^,]*,/, '');
+    if (!/^[A-Za-z0-9+/=\s]+$/.test(s) || !s) return { error: 'A screenshot could not be read.' };
+    const buf = Buffer.from(s, 'base64');
+    if (buf.length > SUPPORT_IMG_MAX) return { error: 'A screenshot is too large (450 KB at most after the app shrinks it).' };
+    const mime = sniffImage(buf);
+    if (!mime) return { error: 'Only PNG, JPEG or WebP screenshots can be attached.' };
+    files.push({ mime, buf });
+  }
+  return { files };
+}
+async function saveSupportAttachments(ticketId, messageId, files) {
+  for (const f of files) await pool.query('INSERT INTO support_attachments (ticket_id, message_id, mime, size, data) VALUES ($1,$2,$3,$4,$5)', [ticketId, messageId, f.mime, f.buf.length, f.buf]);
+}
+async function supportMessagesWithFiles(ticketId, mapRow) {
+  const m = await pool.query('SELECT id, author_role, author, body, created_at FROM support_messages WHERE ticket_id=$1 ORDER BY id', [ticketId]);
+  const a = await pool.query('SELECT id, message_id, mime, size FROM support_attachments WHERE ticket_id=$1 ORDER BY id', [ticketId]);
+  const by = {}; a.rows.forEach(x => { (by[x.message_id] = by[x.message_id] || []).push({ id: x.id, mime: x.mime, size: x.size }); });
+  return m.rows.map(x => ({ ...mapRow(x), attachments: by[x.id] || [] }));
+}
+// Owner of the ticket or an admin only; served as an image with no sniffing and no script context.
+app.get('/api/support/attachments/:id', requireAuth, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10); if (!Number.isInteger(id)) return res.status(400).end();
+    const r = await pool.query('SELECT a.mime, a.data, t.username FROM support_attachments a JOIN support_tickets t ON t.id=a.ticket_id WHERE a.id=$1', [id]);
+    if (!r.rows.length) return res.status(404).end();
+    let ok = r.rows[0].username === req.username;
+    if (!ok) { const u = await pool.query('SELECT is_admin FROM users WHERE username=$1', [req.username]); ok = !!(u.rows[0] && u.rows[0].is_admin); }
+    if (!ok) return res.status(404).end();
+    res.set({ 'Content-Type': r.rows[0].mime, 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; sandbox", 'Cache-Control': 'private, max-age=3600' }).send(r.rows[0].data);
+  } catch (e) { res.status(500).end(); }
+});
 
 app.post('/api/support/tickets', requireAuth, async (req, res) => {
   try {
@@ -4842,10 +4889,12 @@ app.post('/api/support/tickets', requireAuth, async (req, res) => {
     if (message.length > 4000) return res.status(400).json({ error: 'That message is too long (4000 characters at most).' });
     const recent = await pool.query("SELECT COUNT(*)::int AS n FROM support_tickets WHERE username=$1 AND created_at > now() - interval '1 hour'", [req.username]);
     if (recent.rows[0].n >= SUPPORT_MAX_OPEN_PER_HOUR) return res.status(429).json({ error: 'You have sent several requests in the last hour. Please add to an existing ticket, or try again later.' });
+    const att = parseSupportAttachments(req.body.attachments); if (att.error) return res.status(400).json({ error: att.error });
     const ctx = cleanSupportContext(req.body.context);
     const t = await pool.query('INSERT INTO support_tickets (username, category, subject, context) VALUES ($1,$2,$3,$4) RETURNING *', [req.username, category, subject, JSON.stringify(ctx)]);
-    await pool.query('INSERT INTO support_messages (ticket_id, author_role, author, body) VALUES ($1,$2,$3,$4)', [t.rows[0].id, 'user', req.username, message]);
-    notifyAdminsOfTicket(t.rows[0], req.username, message);
+    const m0 = await pool.query('INSERT INTO support_messages (ticket_id, author_role, author, body) VALUES ($1,$2,$3,$4) RETURNING id', [t.rows[0].id, 'user', req.username, message]);
+    await saveSupportAttachments(t.rows[0].id, m0.rows[0].id, att.files);
+    notifyAdminsOfTicket(t.rows[0], req.username, message, att.files.length);
     res.json({ ok: true, ticket: supportTicketRow(t.rows[0]) });
   } catch (e) { console.error('support create failed:', e.message); res.status(500).json({ error: 'Could not send your request. Please try again.' }); }
 });
@@ -4863,9 +4912,9 @@ app.get('/api/support/tickets/:id', requireAuth, async (req, res) => {
     if (!Number.isInteger(id)) return res.status(400).json({ error: 'Bad ticket id.' });
     const t = await pool.query('SELECT * FROM support_tickets WHERE id=$1 AND username=$2', [id, req.username]);
     if (!t.rows.length) return res.status(404).json({ error: 'Ticket not found.' });
-    const m = await pool.query('SELECT id, author_role, author, body, created_at FROM support_messages WHERE ticket_id=$1 ORDER BY id', [id]);
+    const msgs = await supportMessagesWithFiles(id, x => ({ id: x.id, role: x.author_role, author: x.author_role === 'staff' ? 'VaticTrader support' : x.author, body: x.body, createdAt: x.created_at }));
     if (t.rows[0].user_unread) await pool.query('UPDATE support_tickets SET user_unread=false WHERE id=$1', [id]);
-    res.json({ ticket: { ...supportTicketRow(t.rows[0]), unread: false }, messages: m.rows.map(x => ({ id: x.id, role: x.author_role, author: x.author_role === 'staff' ? 'VaticTrader support' : x.author, body: x.body, createdAt: x.created_at })) });
+    res.json({ ticket: { ...supportTicketRow(t.rows[0]), unread: false }, messages: msgs });
   } catch (e) { res.status(500).json({ error: 'Could not load that ticket.' }); }
 });
 
@@ -4876,13 +4925,15 @@ app.post('/api/support/tickets/:id/reply', requireAuth, async (req, res) => {
     if (!Number.isInteger(id)) return res.status(400).json({ error: 'Bad ticket id.' });
     if (body.length < 2) return res.status(400).json({ error: 'Write a message first.' });
     if (body.length > 4000) return res.status(400).json({ error: 'That message is too long (4000 characters at most).' });
+    const att = parseSupportAttachments(req.body.attachments); if (att.error) return res.status(400).json({ error: att.error });
     const t = await pool.query('SELECT * FROM support_tickets WHERE id=$1 AND username=$2', [id, req.username]);
     if (!t.rows.length) return res.status(404).json({ error: 'Ticket not found.' });
     const burst = await pool.query("SELECT COUNT(*)::int AS n FROM support_messages WHERE ticket_id=$1 AND author_role='user' AND created_at > now() - interval '10 minutes'", [id]);
     if (burst.rows[0].n >= 10) return res.status(429).json({ error: 'Too many messages in a short time. Please wait a few minutes.' });
-    await pool.query('INSERT INTO support_messages (ticket_id, author_role, author, body) VALUES ($1,$2,$3,$4)', [id, 'user', req.username, body]);
+    const m1 = await pool.query('INSERT INTO support_messages (ticket_id, author_role, author, body) VALUES ($1,$2,$3,$4) RETURNING id', [id, 'user', req.username, body]);
+    await saveSupportAttachments(id, m1.rows[0].id, att.files);
     await pool.query("UPDATE support_tickets SET status='open', staff_unread=true, updated_at=now() WHERE id=$1", [id]);
-    if (t.rows[0].status !== 'open') notifyAdminsOfTicket({ ...t.rows[0], status: 'open' }, req.username, body);
+    if (t.rows[0].status !== 'open') notifyAdminsOfTicket({ ...t.rows[0], status: 'open' }, req.username, body, att.files.length);
     res.json({ ok: true });
   } catch (e) { res.status(500).json({ error: 'Could not send your message.' }); }
 });
@@ -4906,8 +4957,15 @@ app.get('/api/admin/support', requireAuth, requireAdmin, async (req, res) => {
                                  WHERE ($1::text IS NULL OR t.status=$1) ORDER BY (t.status='open') DESC, t.updated_at DESC LIMIT 200`, [status]);
     const counts = await pool.query("SELECT status, COUNT(*)::int AS n FROM support_tickets GROUP BY status");
     const c = { open: 0, answered: 0, closed: 0 }; counts.rows.forEach(x => { c[x.status] = x.n; });
-    res.json({ counts: c, tickets: r.rows.map(t => ({ ...supportTicketRow(t), username: t.username, plan: t.plan_tier, staffUnread: !!t.staff_unread, preview: String(t.last_body || '').slice(0, 160) })) });
+    res.json({ email: { address: !!process.env.SUPPORT_EMAIL, provider: !!RESEND_API_KEY }, counts: c, tickets: r.rows.map(t => ({ ...supportTicketRow(t), username: t.username, plan: t.plan_tier, staffUnread: !!t.staff_unread, preview: String(t.last_body || '').slice(0, 160) })) });
   } catch (e) { console.error('admin support list failed:', e.message); res.status(500).json({ error: 'Could not load tickets.' }); }
+});
+
+app.post('/api/admin/support-email-test', requireAuth, requireAdmin, async (req, res) => {
+  if (!process.env.SUPPORT_EMAIL) return res.status(400).json({ error: 'SUPPORT_EMAIL is not set on the server.' });
+  const r = await sendEmail(process.env.SUPPORT_EMAIL, '[VaticTrader support] test', 'If you can read this, support ticket emails reach this address.');
+  if (!r.ok) return res.status(502).json({ error: r.detail || 'The email was not sent.', hint: r.hint || null });
+  res.json({ ok: true });
 });
 
 app.get('/api/admin/support/:id', requireAuth, requireAdmin, async (req, res) => {
@@ -4916,9 +4974,9 @@ app.get('/api/admin/support/:id', requireAuth, requireAdmin, async (req, res) =>
     if (!Number.isInteger(id)) return res.status(400).json({ error: 'Bad ticket id.' });
     const t = await pool.query('SELECT t.*, u.plan_tier FROM support_tickets t LEFT JOIN users u ON u.username=t.username WHERE t.id=$1', [id]);
     if (!t.rows.length) return res.status(404).json({ error: 'Ticket not found.' });
-    const m = await pool.query('SELECT id, author_role, author, body, created_at FROM support_messages WHERE ticket_id=$1 ORDER BY id', [id]);
+    const msgs = await supportMessagesWithFiles(id, x => ({ id: x.id, role: x.author_role, author: x.author, body: x.body, createdAt: x.created_at }));
     if (t.rows[0].staff_unread) await pool.query('UPDATE support_tickets SET staff_unread=false WHERE id=$1', [id]);
-    res.json({ ticket: { ...supportTicketRow(t.rows[0]), username: t.rows[0].username, plan: t.rows[0].plan_tier, context: t.rows[0].context || {} }, messages: m.rows.map(x => ({ id: x.id, role: x.author_role, author: x.author, body: x.body, createdAt: x.created_at })) });
+    res.json({ ticket: { ...supportTicketRow(t.rows[0]), username: t.rows[0].username, plan: t.rows[0].plan_tier, context: t.rows[0].context || {} }, messages: msgs });
   } catch (e) { res.status(500).json({ error: 'Could not load that ticket.' }); }
 });
 

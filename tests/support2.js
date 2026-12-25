@@ -1,0 +1,41 @@
+// Support extras: screenshot attachments, access to them, and ticket email (against a fake Resend).
+// Needs the server started with RESEND_API_KEY=k RESEND_BASE=http://127.0.0.1:4010 SUPPORT_EMAIL=help@vatictrader.test, plus psql on DATABASE_URL.
+const http = require('http');
+const B = process.env.BASE || 'http://localhost:3500'; let pass = 0, fail = 0;
+const ok = (c, m) => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m); } };
+const mails = [];
+const fake = http.createServer((req, res) => { let b = ''; req.on('data', d => b += d); req.on('end', () => { mails.push({ auth: req.headers.authorization, body: JSON.parse(b || '{}') }); res.writeHead(200, { 'Content-Type': 'application/json' }); res.end('{"id":"x"}'); }); }).listen(4010);
+const api = async (m, p, body, tok) => { const r = await fetch(B + p, { method: m, headers: { 'Content-Type': 'application/json', ...(tok ? { Authorization: 'Bearer ' + tok } : {}) }, body: body ? JSON.stringify(body) : undefined }); let d = {}; try { d = await r.json(); } catch (e) { /* binary */ } return { s: r.status, d, r }; };
+const png = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(64, 7)]).toString('base64');
+const jpg = Buffer.concat([Buffer.from('ffd8ffe0', 'hex'), Buffer.alloc(64, 9)]).toString('base64');
+const webp = Buffer.concat([Buffer.from('RIFF'), Buffer.from([0, 0, 0, 0]), Buffer.from('WEBP'), Buffer.alloc(32, 1)]).toString('base64');
+(async () => {
+  const sfx = Date.now().toString(36), reg = async n => (await api('POST', '/api/auth/register', { username: n, password: 'secret123' })).d.token;
+  const a = 'sq' + sfx, b = 'sr' + sfx, x = 'ss' + sfx; const ta = await reg(a), tb = await reg(b), tx = await reg(x);
+  require('child_process').execSync(`psql "postgres://pgtest@localhost:5433/vt?host=/tmp" -c "update users set is_admin=true where username='${x}'"`, { stdio: 'ignore' });
+  console.log('— attachments');
+  const bad = [['not an array', 'nope'], ['text posing as png', [{ data: Buffer.from('hello world, definitely text').toString('base64') }]], ['too many', [{ data: png }, { data: png }, { data: png }, { data: png }]], ['too large', [{ data: Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(460 * 1024)]).toString('base64') }]], ['svg', [{ data: Buffer.from('<svg onload=alert(1)>').toString('base64') }]], ['junk characters', [{ data: '!!!***' }]]];
+  for (const [n, att] of bad) ok((await api('POST', '/api/support/tickets', { subject: 'Valid subject', message: 'A long enough message here', attachments: att }, ta)).s === 400, 'rejected: ' + n);
+  const c = await api('POST', '/api/support/tickets', { category: 'bug', subject: 'With shots', message: 'Here are my screenshots', attachments: [{ data: 'data:image/png;base64,' + png }, { data: jpg }, { data: webp }] }, ta);
+  ok(c.s === 200, 'ticket with png + jpeg + webp created'); const id = c.d.ticket.id;
+  const th = await api('GET', '/api/support/tickets/' + id, null, ta); const att = th.d.messages[0].attachments;
+  ok(att.length === 3 && att.map(z => z.mime).join() === 'image/png,image/jpeg,image/webp', 'thread lists 3 attachments with detected types');
+  const img = await api('GET', '/api/support/attachments/' + att[0].id, null, ta);
+  ok(img.s === 200 && img.r.headers.get('content-type') === 'image/png' && img.r.headers.get('x-content-type-options') === 'nosniff' && /sandbox/.test(img.r.headers.get('content-security-policy')), 'owner can fetch it, served as image with nosniff and sandbox CSP');
+  ok((await api('GET', '/api/support/attachments/' + att[0].id, null, tb)).s === 404, 'another user cannot fetch it');
+  ok((await api('GET', '/api/support/attachments/' + att[0].id)).s === 401, 'sign-in required');
+  ok((await api('GET', '/api/support/attachments/' + att[0].id, null, tx)).s === 200, 'admin can fetch it');
+  const ad = await api('GET', '/api/admin/support/' + id, null, tx); ok(ad.d.messages[0].attachments.length === 3, 'admin thread shows the attachments');
+  const rp = await api('POST', '/api/support/tickets/' + id + '/reply', { body: 'one more', attachments: [{ data: png }] }, ta);
+  ok(rp.s === 200, 'reply with a screenshot'); const th2 = await api('GET', '/api/support/tickets/' + id, null, ta); ok(th2.d.messages[1].attachments.length === 1 && th2.d.messages[0].attachments.length === 3, 'attachment sits on the right message');
+  ok((await api('POST', '/api/support/tickets/' + id + '/reply', { body: 'bad one', attachments: [{ data: 'AAAA' }] }, ta)).s === 400, 'reply with a non-image is rejected');
+  console.log('— email');
+  await new Promise(r => setTimeout(r, 400));
+  const m = mails.find(z => /With shots/.test(z.body.subject || ''));
+  ok(!!m, 'new-ticket email reached the provider'); ok(m && m.auth === 'Bearer k', 'sent with the provider key'); ok(m && m.body.to[0] === 'help@vatictrader.test', 'addressed to SUPPORT_EMAIL');
+  ok(m && /3 screenshots attached in the app/.test(m.body.text) && /Admin, Support inbox/.test(m.body.text), 'email says screenshots are in the app and where to reply');
+  const lst = await api('GET', '/api/admin/support', null, tx); ok(lst.d.email && lst.d.email.address === true && lst.d.email.provider === true, 'admin list reports email is configured');
+  const t = await api('POST', '/api/admin/support-email-test', null, tx); ok(t.s === 200, 'admin email test succeeds'); await new Promise(r => setTimeout(r, 300)); ok(mails.some(z => /test/.test(z.body.subject || '')), 'test email reached the provider');
+  ok((await api('POST', '/api/admin/support-email-test', null, ta)).s === 403, 'non-admin cannot send the email test');
+  console.log(`\n${pass} passed, ${fail} failed`); fake.close(); process.exit(fail ? 1 : 0);
+})();
