@@ -1,4 +1,5 @@
 const express = require('express');
+const VT_EXT = require('./indicators_ext'); // extra indicators shared with the app
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -727,6 +728,7 @@ function buildIndicatorCache(bars, entryConditions) {
   const closes = bars.map(b => b.close);
   const cache = {};
   for (const c of entryConditions) {
+    if (VT_EXT.has(c.indicator)) { const k = VT_EXT.cacheKey(c); if (!cache[k]) cache[k] = VT_EXT.build(c, bars); continue; }
     if (c.indicator === 'rsi' && !cache.rsi) {
       cache.rsi = computeRSI(closes, 14);
     } else if (c.indicator === 'macd' && !cache.macd) {
@@ -803,6 +805,7 @@ function buildIndicatorCache(bars, entryConditions) {
 function evaluateConditionAt(c, i, bars, cache) {
   if (i < 1) return null;
   if (c.indicator === 'custom_equation') return evalCustomEquation(c, i, bars);
+  if (VT_EXT.has(c.indicator)) return VT_EXT.evalAt(c, i, bars, cache[VT_EXT.cacheKey(c)]);
   if (c.indicator === 'rsi') {
     const v = cache.rsi[i];
     if (v === null) return null;
@@ -975,6 +978,7 @@ function describeConditionAt(c, i, bars, cache) {
   const base = { indicator: c.indicator, operator: c.operator, value: c.value, logic: c.logic || 'AND' };
   if (i < 1) return { ...base, currentValueLabel: 'Not enough data yet', passed: null };
   const passed = evaluateConditionAt(c, i, bars, cache);
+  if (VT_EXT.has(c.indicator)) return { ...base, currentValueLabel: VT_EXT.describe(c, i, bars, cache[VT_EXT.cacheKey(c)]), passed };
   if (c.indicator === 'custom_equation') {
     return { ...base, currentValueLabel: passed === null ? 'Not enough data yet, or the equation has an error' : `Equation evaluates to ${passed}`, passed };
   }
@@ -2693,6 +2697,12 @@ function buildChartLayers(conditions, bars, cache, n) {
     else if (k === 'stddev') addPane('stddev', 'Std dev (20) % of price', [['Std dev %', cache.stddev.map((v, i) => v === null ? null : 100 * v / bars[i].close)]], thr(c, v => v + '%'));
     else if (k === 'volume') {
       addPane('volume', 'Volume vs 20-bar average %', [['Volume %', bars.map((b, i) => cache.volAvg[i] ? 100 * b.volume / cache.volAvg[i] : null), 'hist']], thr(c, v => v + '%'));
+    }
+    else if (VT_EXT.has(k)) {
+      const ch = VT_EXT.chartOf(c, bars, cache[VT_EXT.cacheKey(c)]);
+      if (!ch) skipped.push(k);
+      else if (ch.kind === 'overlay') addOverlay(VT_EXT.cacheKey(c), ch.title, ch.lines);
+      else addPane(VT_EXT.cacheKey(c), ch.title, ch.lines, ch.threshold === null ? [] : [{ y: ch.threshold, label: (c.operator === 'is below' ? '< ' : c.operator === 'is above' ? '> ' : '') + ch.threshold }], null);
     }
     else skipped.push(k);
   }

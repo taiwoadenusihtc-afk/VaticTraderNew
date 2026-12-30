@@ -1,3 +1,28 @@
+# v12.8: 55 more indicators in the strategy builder
+
+Deploy: replace public/index.html and server/server.js, and add server/indicators_ext.js. No schema change. Keep your server/brokers_ext.js.
+
+What is new
+- 55 indicators added to the rule dropdown, in a "More indicators (A to Z)" group under the original 27. They work everywhere a rule works: backtest, live trading, the "Only trade if" filter, alerts, the live indicator audit, chart panes, Pine export, and the plain-English summary.
+- Moving averages (price above/below/crosses, period is the value): SMA, EMA, WMA, Smoothed, Hull, Double EMA, Triple EMA, ALMA, Least Squares / Linear Regression Curve, McGinley Dynamic, VWMA. Plus SMA-vs-EMA cross, Moving Average Channel, Envelope.
+- Volume: Accumulation/Distribution, On Balance Volume, Price Volume Trend, Accumulative Swing Index (rising/falling over N bars), Net Volume, Chaikin Oscillator, Volume Oscillator, Elder's Force Index, Ease of Movement, Klinger Oscillator.
+- Momentum and volatility: Momentum, Chande Momentum, Price Oscillator, Detrended Price Oscillator, Coppock Curve, Connors RSI, Stochastic RSI, Balance of Power, Fisher Transform (level and cross), Mass Index, Choppiness Index, Chop Zone, Historical Volatility, Correlation (price vs time), Relative Volatility Index, Bollinger %B and Width.
+- Signal-line crosses: Know Sure Thing, True Strength Indicator, SMI Ergodic, Relative Vigor Index, Vortex, Directional Movement (+DI/-DI).
+- Trend systems: SuperTrend, Parabolic SAR, Chande Kroll Stop, Ichimoku Cloud, Williams Alligator, Williams Fractal, Zig Zag.
+- Already in the builder before: RSI, MACD, SMA/EMA cross, Bollinger Bands, Stochastic, ATR, ADX, CCI, Williams %R, ROC, MFI, CMF, Aroon, Keltner, Donchian (position and breakout), TRIX, Awesome, Ultimate, VWAP, Volume spike.
+- NOT built: Advance/Decline. It needs market-wide counts of rising and falling stocks, which a single symbol's price history cannot provide.
+
+How it was checked
+- One shared file (server/indicators_ext.js) is used by the app and the server, so backtest and live trading cannot disagree. It is copied into index.html by tools/inline_ext.js: edit the server file, then run the script.
+- Maths compared with the "ta" library and TA-Lib on 700 synthetic bars: SMA, EMA, WMA, Smoothed, Double EMA, OBV, Accumulation/Distribution, PVT, PPO, DPO, Mass Index, Force Index, Bollinger %B and Width, KST, TSI, Vortex, +DI/-DI, Momentum, Ichimoku lines, Stochastic RSI all match to rounding error; Parabolic SAR matches TA-Lib exactly after the first bars (tests/ref/).
+- tests/ext_indicators.js (2,515 checks): every indicator and operator gives the same answer on the full history as on history cut at that bar (no look-ahead), is safe while warming up, and draws a chart. A browser run backtested every indicator and operator through the real engine. A live-engine test (tests/gate_ext.js) blocks and passes an entry using an extra indicator. All earlier suites still pass.
+
+Things to know
+- Some indicators are built as rules, not as a copy of TradingView's picture: Chop Zone is the EMA-34 angle in degrees (above +5 strong up, below -5 strong down, no colours); Correlation compares price with time, not with a second symbol; Zig Zag only signals a swing once a reversal of your percent has happened (the chart version repaints, this one cannot); Historical Volatility is scaled as if each bar were a trading day (252 a year); Envelope and Moving Average Channel use a 20-bar simple average. Each rule has a short help text in the app saying so.
+- Pine export covers 134 rule variants with real code; Accumulative Swing Index, Connors RSI and Zig Zag export as a visible "not exported yet" comment with the rule set to false. MT5 export does not cover the new indicators yet (same false placeholder with a comment). The Pine code has not been compiled in TradingView.
+- Where a value box exists it is the period (moving averages), the bars to compare (rising/falling), the reversal percent (Zig Zag), the band percent (Envelope) or the threshold (everything else). Rules with no box use fixed standard settings, given in the name.
+- The optimizer can tune the value of a new rule like any other.
+
 # v12.7: Robinhood (crypto), screenshots in support, support email status, offline message
 
 Deploy: replace public/index.html, server/server.js, server/schema.sql and add server/brokers_robinhood.js. The schema adds one table (support_attachments) and is applied automatically at start-up. Keep your existing server/brokers_ext.js.
