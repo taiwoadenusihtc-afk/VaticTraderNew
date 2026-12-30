@@ -458,10 +458,12 @@
     mass: (i) => `v${i} = math.sum(ta.ema(high - low, 9) / ta.ema(ta.ema(high - low, 9), 9), 25)`,
     rvolx: (i) => `sd${i} = ta.stdev(close, 10)\nup${i} = ta.rma(close > close[1] ? sd${i} : 0.0, 14)\ndn${i} = ta.rma(close <= close[1] ? sd${i} : 0.0, 14)\nv${i} = 100 * up${i} / (up${i} + dn${i})`,
     chopzone: (i) => `ce${i} = ta.ema(close, 34)\ncr${i} = 25 / (ta.highest(high, 30) - ta.lowest(low, 30)) * ta.lowest(low, 30)\ncy${i} = (ce${i}[1] - ce${i}) / math.avg(high, low, close) * cr${i}\nv${i} = -math.atan(cy${i}) * 180 / math.pi`,
-    fisher: (i) => FISHER_PINE(i) + `\nv${i} = fish${i}`
+    fisher: (i) => FISHER_PINE(i) + `\nv${i} = fish${i}`,
+    crsi: (i) => `crR${i} = ta.rsi(close, 3)\nvar int crS${i} = 0\ncrS${i} := close > close[1] ? (crS${i}[1] > 0 ? crS${i}[1] + 1 : 1) : close < close[1] ? (crS${i}[1] < 0 ? crS${i}[1] - 1 : -1) : 0\ncrQ${i} = ta.rsi(crS${i}, 2)\ncrRoc${i} = ta.roc(close, 1)\ncrLt${i} = 0.0\nfor k = 1 to 100\n    crLt${i} += (nz(crRoc${i}[k]) < crRoc${i} ? 1 : 0)\nv${i} = bar_index >= 100 ? (crR${i} + crQ${i} + crLt${i}) / 3 : na`
   };
   const FISHER_PINE = (i) => `fhh${i} = ta.highest(hl2, 9)\nfll${i} = ta.lowest(hl2, 9)\nfr${i} = fhh${i} == fll${i} ? 0.0 : (hl2 - fll${i}) / (fhh${i} - fll${i}) - 0.5\nvar float fv${i} = 0.0\nfv${i} := math.max(-0.999, math.min(0.999, 0.66 * fr${i} + 0.67 * nz(fv${i}[1])))\nvar float fish${i} = 0.0\nfish${i} := 0.5 * math.log((1 + fv${i}) / (1 - fv${i})) + 0.5 * nz(fish${i}[1])`;
-  const PINE_SLOPE = { obv: (i) => `v${i} = ta.obv`, pvt: (i) => `v${i} = ta.pvt`, adl: (i) => `v${i} = ta.accdist` };
+  const ASI_PINE = (i) => `asiA${i} = math.abs(high - close[1])\nasiB${i} = math.abs(low - close[1])\nasiC${i} = math.abs(high - low)\nasiD${i} = math.abs(close[1] - open[1])\nasiK${i} = math.max(asiA${i}, asiB${i})\nasiR${i} = asiA${i} >= asiB${i} and asiA${i} >= asiC${i} ? asiA${i} - 0.5 * asiB${i} + 0.25 * asiD${i} : asiB${i} >= asiA${i} and asiB${i} >= asiC${i} ? asiB${i} - 0.5 * asiA${i} + 0.25 * asiD${i} : asiC${i} + 0.25 * asiD${i}\nasiS${i} = asiR${i} != 0 ? 50 * ((close - close[1]) + 0.5 * (close - open) + 0.25 * (close[1] - open[1])) / asiR${i} * (asiK${i} / 0.5) : 0.0\nv${i} = ta.cum(nz(asiS${i}))`;
+  const PINE_SLOPE = { asi: ASI_PINE, obv: (i) => `v${i} = ta.obv`, pvt: (i) => `v${i} = ta.pvt`, adl: (i) => `v${i} = ta.accdist` };
   const PINE_CROSS = {
     tsi: (i) => `a${i} = ta.tsi(close, 13, 25)\nb${i} = ta.ema(a${i}, 13)`,
     dmi: (i) => `[a${i}, b${i}, _adx${i}] = ta.dmi(14, 14)`,
@@ -488,9 +490,791 @@
     if (d.id === 'netvol') return { decl: `nv${i} = close > close[1] ? volume : close < close[1] ? -volume : 0.0`, expr: op === 'is positive' ? `nv${i} > 0` : `nv${i} < 0` };
     if (d.id === 'envelope') { const k = v === null ? 2.5 : v; return { decl: `envM${i} = ta.sma(close, 20)`, expr: op === 'price breaks upper band' ? `close > envM${i} * ${(1 + k / 100).toFixed(4)}` : `close < envM${i} * ${(1 - k / 100).toFixed(4)}` }; }
     if (d.id === 'machannel') return { decl: `mcU${i} = ta.sma(high, 20)\nmcL${i} = ta.sma(low, 20)`, expr: op === 'price breaks upper channel' ? `close > mcU${i}` : `close < mcL${i}` };
+    if (d.id === 'zigzag') { const dd = (v !== null && v > 0 ? v : 5) / 100; const decl = `zzD${i} = ${dd}\nvar int zzDir${i} = 0\nvar float zzH${i} = high\nvar float zzL${i} = low\nzzLo${i} = false\nzzHi${i} = false\nif bar_index > 0\n    if zzDir${i} == 0\n        zzH${i} := math.max(zzH${i}, high)\n        zzL${i} := math.min(zzL${i}, low)\n        if low <= zzH${i} * (1 - zzD${i})\n            zzDir${i} := -1\n            zzHi${i} := true\n            zzL${i} := low\n        else if high >= zzL${i} * (1 + zzD${i})\n            zzDir${i} := 1\n            zzLo${i} := true\n            zzH${i} := high\n    else if zzDir${i} == 1\n        if high > zzH${i}\n            zzH${i} := high\n        if low <= zzH${i} * (1 - zzD${i})\n            zzHi${i} := true\n            zzDir${i} := -1\n            zzL${i} := low\n    else\n        if low < zzL${i}\n            zzL${i} := low\n        if high >= zzL${i} * (1 + zzD${i})\n            zzLo${i} := true\n            zzDir${i} := 1\n            zzH${i} := high`; return { decl, expr: op === 'swing low confirmed' ? `zzLo${i}` : `zzHi${i}` }; }
     if (d.id === 'fractal') return { decl: `frL${i} = low[2] < low[4] and low[2] < low[3] and low[2] < low[1] and low[2] < low`, expr: op.startsWith('swing low') ? `frL${i}` : `(high[2] > high[4] and high[2] > high[3] and high[2] > high[1] and high[2] > high)` };
     return null;
   }
+
+  // ---------- MQL5 (the whole library below is pasted once into the Expert Advisor; each rule calls VT_Eval) ----------
+  function mqlArgs(c) {
+    const d = DEFS[c.indicator]; if (!d) return null;
+    const op = d.ops.indexOf(c.operator); if (op < 0) return null;
+    const pv = parseVal(c.value); let val = 0;
+    if (d.type === 'level') val = num(pv) ? pv : d.def;
+    else if (d.type === 'slope') val = num(pv) ? pv : 10;
+    else if (d.type === 'overlay') val = num(pv) ? pv : d.def;
+    else if (d.id === 'zigzag' || d.id === 'envelope') val = num(pv) ? pv : d.def;
+    return { id: d.id, op, val, vs: d.id === 'maema_cross' ? String(c.value || '').replace(/[^0-9\/]/g, '') : '' };
+  }
+  function mql5(c, i) {
+    const a = mqlArgs(c); if (!a) return null;
+    const call = `VT_Eval("${a.id}", ${a.op}, ${a.val}, "${a.vs}")`;
+    return { buf: `static datetime vtT${i} = 0; static int vtR${i} = -1;\n   if(VT_NewBar(vtT${i})) { if(VT_Load()) vtR${i} = ${call}; else vtR${i} = -1; }`, expr: `(vtR${i} == 1)` };
+  }
+  const MQL5_LIB = String.raw`//+------------------------------------------------------------------+
+//| VaticTrader extra indicators for MQL5. Same maths as the app.     |
+//| Rules are read on the last CLOSED bar, using up to 1500 bars.     |
+//| Volume is tick volume. For real volume use r[i].real_volume.      |
+//+------------------------------------------------------------------+
+double vtO[], vtH[], vtL[], vtC[], vtV[];
+int vtN = 0;
+
+bool vtOk(double x) { return (x != EMPTY_VALUE && MathIsValidNumber(x)); }
+void vtNul(double &o[], int n) { ArrayResize(o, n); for(int i = 0; i < n; i++) o[i] = EMPTY_VALUE; }
+int vtB(bool b) { if(b) return 1; return 0; }
+
+bool VT_NewBar(datetime &last)
+{
+   datetime cur = iTime(_Symbol, PERIOD_CURRENT, 0);
+   if(cur == last) return false;
+   last = cur;
+   return true;
+}
+
+bool VT_Load()
+{
+   MqlRates r[];
+   ArraySetAsSeries(r, false);
+   int n = CopyRates(_Symbol, PERIOD_CURRENT, 1, 1500, r);
+   if(n < 60) return false;
+   ArrayResize(vtO, n); ArrayResize(vtH, n); ArrayResize(vtL, n); ArrayResize(vtC, n); ArrayResize(vtV, n);
+   for(int i = 0; i < n; i++)
+   {
+      vtO[i] = r[i].open; vtH[i] = r[i].high; vtL[i] = r[i].low; vtC[i] = r[i].close; vtV[i] = (double)r[i].tick_volume;
+   }
+   vtN = n;
+   return true;
+}
+
+//--- series helpers: every one returns EMPTY_VALUE while warming up
+void vtSma(double &a[], int n, double &o[])
+{
+   int L = ArraySize(a); vtNul(o, L); double s = 0; int c = 0;
+   for(int i = 0; i < L; i++)
+   {
+      if(!vtOk(a[i])) { s = 0; c = 0; continue; }
+      s += a[i]; c++;
+      if(c > n) { s -= a[i - n]; c = n; }
+      if(c == n) o[i] = s / n;
+   }
+}
+void vtEma(double &a[], int n, double &o[])
+{
+   int L = ArraySize(a); vtNul(o, L); double k = 2.0 / (n + 1); double prev = EMPTY_VALUE; int run = 0; double s = 0;
+   for(int i = 0; i < L; i++)
+   {
+      if(!vtOk(a[i])) { prev = EMPTY_VALUE; run = 0; s = 0; continue; }
+      if(prev == EMPTY_VALUE) { run++; s += a[i]; if(run == n) { prev = s / n; o[i] = prev; } }
+      else { prev = a[i] * k + prev * (1 - k); o[i] = prev; }
+   }
+}
+void vtRma(double &a[], int n, double &o[])
+{
+   int L = ArraySize(a); vtNul(o, L); double prev = EMPTY_VALUE; int run = 0; double s = 0;
+   for(int i = 0; i < L; i++)
+   {
+      if(!vtOk(a[i])) { prev = EMPTY_VALUE; run = 0; s = 0; continue; }
+      if(prev == EMPTY_VALUE) { run++; s += a[i]; if(run == n) { prev = s / n; o[i] = prev; } }
+      else { prev = (prev * (n - 1) + a[i]) / n; o[i] = prev; }
+   }
+}
+void vtWma(double &a[], int n, double &o[])
+{
+   int L = ArraySize(a); vtNul(o, L); double den = n * (n + 1) / 2.0;
+   for(int i = n - 1; i < L; i++)
+   {
+      double s = 0; bool ok = true;
+      for(int j = 0; j < n; j++) { double v = a[i - n + 1 + j]; if(!vtOk(v)) { ok = false; break; } s += v * (j + 1); }
+      if(ok) o[i] = s / den;
+   }
+}
+void vtSum(double &a[], int n, double &o[])
+{
+   int L = ArraySize(a); vtNul(o, L); double s = 0; int c = 0;
+   for(int i = 0; i < L; i++)
+   {
+      if(!vtOk(a[i])) { s = 0; c = 0; continue; }
+      s += a[i]; c++;
+      if(c > n) { s -= a[i - n]; c = n; }
+      if(c == n) o[i] = s;
+   }
+}
+void vtHighest(double &a[], int n, double &o[])
+{
+   int L = ArraySize(a); vtNul(o, L);
+   for(int i = n - 1; i < L; i++)
+   {
+      double m = -DBL_MAX; bool ok = true;
+      for(int j = i - n + 1; j <= i; j++) { if(!vtOk(a[j])) { ok = false; break; } if(a[j] > m) m = a[j]; }
+      if(ok) o[i] = m;
+   }
+}
+void vtLowest(double &a[], int n, double &o[])
+{
+   int L = ArraySize(a); vtNul(o, L);
+   for(int i = n - 1; i < L; i++)
+   {
+      double m = DBL_MAX; bool ok = true;
+      for(int j = i - n + 1; j <= i; j++) { if(!vtOk(a[j])) { ok = false; break; } if(a[j] < m) m = a[j]; }
+      if(ok) o[i] = m;
+   }
+}
+void vtStdev(double &a[], int n, double &o[])
+{
+   int L = ArraySize(a); vtNul(o, L);
+   for(int i = n - 1; i < L; i++)
+   {
+      double s = 0; bool ok = true;
+      for(int j = i - n + 1; j <= i; j++) { if(!vtOk(a[j])) { ok = false; break; } s += a[j]; }
+      if(!ok) continue;
+      double m = s / n; double v = 0;
+      for(int j = i - n + 1; j <= i; j++) v += (a[j] - m) * (a[j] - m);
+      o[i] = MathSqrt(v / n);
+   }
+}
+void vtTrueRange(double &o[])
+{
+   vtNul(o, vtN);
+   for(int i = 0; i < vtN; i++)
+   {
+      if(i == 0) o[i] = vtH[i] - vtL[i];
+      else o[i] = MathMax(vtH[i] - vtL[i], MathMax(MathAbs(vtH[i] - vtC[i - 1]), MathAbs(vtL[i] - vtC[i - 1])));
+   }
+}
+void vtRsi(double &a[], int n, double &o[])
+{
+   int L = ArraySize(a); double up[], dn[], ru[], rd[];
+   vtNul(up, L); vtNul(dn, L); vtNul(o, L);
+   for(int i = 1; i < L; i++)
+   {
+      if(vtOk(a[i]) && vtOk(a[i - 1])) { double d = a[i] - a[i - 1]; up[i] = MathMax(d, 0.0); dn[i] = MathMax(-d, 0.0); }
+   }
+   vtRma(up, n, ru); vtRma(dn, n, rd);
+   for(int i = 0; i < L; i++)
+   {
+      if(!vtOk(ru[i]) || !vtOk(rd[i])) continue;
+      if(rd[i] == 0) o[i] = 100; else if(ru[i] == 0) o[i] = 0; else o[i] = 100 - 100 / (1 + ru[i] / rd[i]);
+   }
+}
+void vtAdl(double &o[])
+{
+   vtNul(o, vtN); double acc = 0;
+   for(int i = 0; i < vtN; i++)
+   {
+      double r = vtH[i] - vtL[i];
+      if(r != 0) acc += ((vtC[i] - vtL[i]) - (vtH[i] - vtC[i])) / r * vtV[i];
+      o[i] = acc;
+   }
+}
+void vtHl2(double &o[]) { vtNul(o, vtN); for(int i = 0; i < vtN; i++) o[i] = (vtH[i] + vtL[i]) / 2; }
+
+//--- moving averages
+void vtAlma(double &a[], int n, double offset, double sigma, double &o[])
+{
+   int L = ArraySize(a); vtNul(o, L); int m = (int)MathFloor(offset * (n - 1)); double s = n / sigma; double w[]; ArrayResize(w, n); double norm = 0;
+   for(int j = 0; j < n; j++) { double x = MathExp(-((j - m) * (j - m)) / (2 * s * s)); w[j] = x; norm += x; }
+   for(int i = n - 1; i < L; i++)
+   {
+      double t = 0; bool ok = true;
+      for(int j = 0; j < n; j++) { double v = a[i - n + 1 + j]; if(!vtOk(v)) { ok = false; break; } t += v * w[j]; }
+      if(ok) o[i] = t / norm;
+   }
+}
+void vtLsma(double &a[], int n, double &o[])
+{
+   int L = ArraySize(a); vtNul(o, L); double sx = 0, sxx = 0;
+   for(int x = 0; x < n; x++) { sx += x; sxx += x * x; }
+   double den = n * sxx - sx * sx;
+   for(int i = n - 1; i < L; i++)
+   {
+      double sy = 0, sxy = 0; bool ok = true;
+      for(int x = 0; x < n; x++) { double v = a[i - n + 1 + x]; if(!vtOk(v)) { ok = false; break; } sy += v; sxy += x * v; }
+      if(!ok) continue;
+      double slope = (n * sxy - sx * sy) / den; double icpt = (sy - slope * sx) / n;
+      o[i] = icpt + slope * (n - 1);
+   }
+}
+void vtHull(double &a[], int n, double &o[])
+{
+   int L = ArraySize(a); int h = (int)MathMax(1.0, MathFloor(n / 2.0)); int r = (int)MathMax(1.0, MathRound(MathSqrt((double)n)));
+   double w1[], w2[], d[]; vtWma(a, h, w1); vtWma(a, n, w2); vtNul(d, L);
+   for(int i = 0; i < L; i++) if(vtOk(w1[i]) && vtOk(w2[i])) d[i] = 2 * w1[i] - w2[i];
+   vtWma(d, r, o);
+}
+void vtDema(double &a[], int n, double &o[])
+{
+   int L = ArraySize(a); double e1[], e2[]; vtEma(a, n, e1); vtEma(e1, n, e2); vtNul(o, L);
+   for(int i = 0; i < L; i++) if(vtOk(e1[i]) && vtOk(e2[i])) o[i] = 2 * e1[i] - e2[i];
+}
+void vtTema(double &a[], int n, double &o[])
+{
+   int L = ArraySize(a); double e1[], e2[], e3[]; vtEma(a, n, e1); vtEma(e1, n, e2); vtEma(e2, n, e3); vtNul(o, L);
+   for(int i = 0; i < L; i++) if(vtOk(e1[i]) && vtOk(e2[i]) && vtOk(e3[i])) o[i] = 3 * e1[i] - 3 * e2[i] + e3[i];
+}
+void vtMcginley(double &a[], int n, double &o[])
+{
+   int L = ArraySize(a); vtNul(o, L); double seed[]; vtEma(a, n, seed); double prev = EMPTY_VALUE;
+   for(int i = 0; i < L; i++)
+   {
+      if(prev == EMPTY_VALUE) { if(vtOk(seed[i])) { prev = seed[i]; o[i] = prev; } continue; }
+      prev = prev + (a[i] - prev) / (n * MathPow(a[i] / prev, 4)); o[i] = prev;
+   }
+}
+void vtVwma(int n, double &o[])
+{
+   double pv[], a[], b[]; vtNul(pv, vtN); vtNul(o, vtN);
+   for(int i = 0; i < vtN; i++) pv[i] = vtC[i] * vtV[i];
+   vtSum(pv, n, a); vtSum(vtV, n, b);
+   for(int i = 0; i < vtN; i++) if(vtOk(a[i]) && vtOk(b[i]) && b[i] != 0) o[i] = a[i] / b[i];
+}
+bool vtMaSeries(string id, int n, double &o[])
+{
+   if(id == "ma_sma") { vtSma(vtC, n, o); return true; }
+   if(id == "ma_ema") { vtEma(vtC, n, o); return true; }
+   if(id == "ma_wma") { vtWma(vtC, n, o); return true; }
+   if(id == "ma_smma") { vtRma(vtC, n, o); return true; }
+   if(id == "ma_hull") { vtHull(vtC, n, o); return true; }
+   if(id == "ma_dema") { vtDema(vtC, n, o); return true; }
+   if(id == "ma_tema") { vtTema(vtC, n, o); return true; }
+   if(id == "ma_alma") { vtAlma(vtC, n, 0.85, 6.0, o); return true; }
+   if(id == "ma_lsma") { vtLsma(vtC, n, o); return true; }
+   if(id == "ma_mcginley") { vtMcginley(vtC, n, o); return true; }
+   if(id == "ma_vwma") { vtVwma(n, o); return true; }
+   return false;
+}
+
+//--- rule tests on the last closed bar. 1 = true, 0 = false, -1 = not enough data yet
+int vtLevelRule(double &v[], int op, double t)
+{
+   int i = vtN - 1; double x = v[i]; if(!vtOk(x)) return -1;
+   if(op == 0) return vtB(x > t);
+   return vtB(x < t);
+}
+int vtCrossRule(double &a[], double &b[], int op)
+{
+   int i = vtN - 1;
+   if(i < 1 || !vtOk(a[i]) || !vtOk(b[i]) || !vtOk(a[i - 1]) || !vtOk(b[i - 1])) return -1;
+   if(op == 0) return vtB(a[i - 1] <= b[i - 1] && a[i] > b[i]);
+   return vtB(a[i - 1] >= b[i - 1] && a[i] < b[i]);
+}
+int vtSlopeRule(double &a[], int op, double val)
+{
+   int i = vtN - 1; int n = (int)MathMax(1.0, MathRound(val));
+   if(i < n || !vtOk(a[i]) || !vtOk(a[i - n])) return -1;
+   if(op == 0) return vtB(a[i] > a[i - n]);
+   return vtB(a[i] < a[i - n]);
+}
+int vtOverlayRule(double &line[], int op)
+{
+   int i = vtN - 1; double x = line[i]; if(!vtOk(x)) return -1; double c = vtC[i];
+   if(op == 0) return vtB(c > x);
+   if(op == 1) return vtB(c < x);
+   if(i < 1 || !vtOk(line[i - 1])) return -1;
+   double pc = vtC[i - 1];
+   if(op == 2) return vtB(pc <= line[i - 1] && c > x);
+   return vtB(pc >= line[i - 1] && c < x);
+}
+
+//--- level indicators (one line, "is above / is below" a number)
+bool vtLevelSeries(string id, double &v[])
+{
+   int L = vtN; vtNul(v, L);
+   if(id == "bbpb" || id == "bbw")
+   {
+      double m[], sd[]; vtSma(vtC, 20, m); vtStdev(vtC, 20, sd);
+      for(int i = 0; i < L; i++)
+      {
+         if(id == "bbpb") { if(vtOk(m[i]) && vtOk(sd[i]) && sd[i] > 0) v[i] = (vtC[i] - (m[i] - 2 * sd[i])) / (4 * sd[i]); }
+         else { if(vtOk(m[i]) && m[i] != 0) v[i] = 100 * 4 * sd[i] / m[i]; }
+      }
+      return true;
+   }
+   if(id == "chaikinosc")
+   {
+      double a[], e3[], e10[]; vtAdl(a); vtEma(a, 3, e3); vtEma(a, 10, e10);
+      for(int i = 0; i < L; i++) if(vtOk(e3[i]) && vtOk(e10[i])) v[i] = e3[i] - e10[i];
+      return true;
+   }
+   if(id == "vosc")
+   {
+      double f[], s[]; vtEma(vtV, 5, f); vtEma(vtV, 10, s);
+      for(int i = 0; i < L; i++) if(vtOk(f[i]) && vtOk(s[i]) && s[i] != 0) v[i] = 100 * (f[i] - s[i]) / s[i];
+      return true;
+   }
+   if(id == "efi")
+   {
+      double f[]; vtNul(f, L);
+      for(int i = 1; i < L; i++) f[i] = (vtC[i] - vtC[i - 1]) * vtV[i];
+      vtEma(f, 13, v);
+      return true;
+   }
+   if(id == "eom")
+   {
+      double raw[]; vtNul(raw, L);
+      for(int i = 1; i < L; i++)
+      {
+         double r = vtH[i] - vtL[i];
+         if(!(vtV[i] > 0) || r == 0) raw[i] = 0;
+         else raw[i] = 10000 * (((vtH[i] + vtL[i]) / 2) - ((vtH[i - 1] + vtL[i - 1]) / 2)) * r / vtV[i];
+      }
+      vtSma(raw, 14, v);
+      return true;
+   }
+   if(id == "mom") { for(int i = 10; i < L; i++) v[i] = vtC[i] - vtC[i - 10]; return true; }
+   if(id == "cmo")
+   {
+      double up[], dn[], su[], sd[]; vtNul(up, L); vtNul(dn, L);
+      for(int i = 1; i < L; i++) { up[i] = MathMax(vtC[i] - vtC[i - 1], 0.0); dn[i] = MathMax(vtC[i - 1] - vtC[i], 0.0); }
+      vtSum(up, 9, su); vtSum(dn, 9, sd);
+      for(int i = 0; i < L; i++) if(vtOk(su[i]) && vtOk(sd[i])) { if(su[i] + sd[i] == 0) v[i] = 0; else v[i] = 100 * (su[i] - sd[i]) / (su[i] + sd[i]); }
+      return true;
+   }
+   if(id == "ppo")
+   {
+      double f[], s[]; vtEma(vtC, 12, f); vtEma(vtC, 26, s);
+      for(int i = 0; i < L; i++) if(vtOk(f[i]) && vtOk(s[i]) && s[i] != 0) v[i] = 100 * (f[i] - s[i]) / s[i];
+      return true;
+   }
+   if(id == "dpo")
+   {
+      double m[]; vtSma(vtC, 20, m); int sh = 11;
+      for(int i = 0; i < L; i++) if(vtOk(m[i]) && i >= sh) v[i] = vtC[i - sh] - m[i];
+      return true;
+   }
+   if(id == "coppock")
+   {
+      double r14[], r11[], sm[]; vtNul(r14, L); vtNul(r11, L); vtNul(sm, L);
+      for(int i = 0; i < L; i++)
+      {
+         if(i >= 14 && vtC[i - 14] != 0) r14[i] = 100 * (vtC[i] - vtC[i - 14]) / vtC[i - 14];
+         if(i >= 11 && vtC[i - 11] != 0) r11[i] = 100 * (vtC[i] - vtC[i - 11]) / vtC[i - 11];
+         if(vtOk(r14[i]) && vtOk(r11[i])) sm[i] = r14[i] + r11[i];
+      }
+      vtWma(sm, 10, v);
+      return true;
+   }
+   if(id == "crsi")
+   {
+      double r3[], streak[], rs[], roc1[], pr[]; vtRsi(vtC, 3, r3); vtNul(streak, L); vtNul(roc1, L); vtNul(pr, L); int st = 0;
+      for(int i = 0; i < L; i++)
+      {
+         if(i == 0) { streak[i] = 0; continue; }
+         if(vtC[i] > vtC[i - 1]) { if(st > 0) st = st + 1; else st = 1; }
+         else if(vtC[i] < vtC[i - 1]) { if(st < 0) st = st - 1; else st = -1; }
+         else st = 0;
+         streak[i] = st;
+         if(vtC[i - 1] != 0) roc1[i] = 100 * (vtC[i] - vtC[i - 1]) / vtC[i - 1];
+      }
+      vtRsi(streak, 2, rs);
+      for(int i = 100; i < L; i++)
+      {
+         if(!vtOk(roc1[i])) continue;
+         int lt = 0;
+         for(int j = i - 100; j < i; j++) { double rj = 0; if(vtOk(roc1[j])) rj = roc1[j]; if(rj < roc1[i]) lt++; }
+         pr[i] = lt;
+      }
+      for(int i = 0; i < L; i++) if(vtOk(r3[i]) && vtOk(rs[i]) && vtOk(pr[i])) v[i] = (r3[i] + rs[i] + pr[i]) / 3;
+      return true;
+   }
+   if(id == "stochrsi")
+   {
+      double r[], hh[], ll[], raw[]; vtRsi(vtC, 14, r); vtHighest(r, 14, hh); vtLowest(r, 14, ll); vtNul(raw, L);
+      for(int i = 0; i < L; i++)
+      {
+         if(vtOk(hh[i]) && hh[i] != ll[i]) raw[i] = 100 * (r[i] - ll[i]) / (hh[i] - ll[i]);
+         else if(vtOk(hh[i])) raw[i] = 0;
+      }
+      vtSma(raw, 3, v);
+      return true;
+   }
+   if(id == "bop")
+   {
+      double b[]; vtNul(b, L);
+      for(int i = 0; i < L; i++) { if(vtH[i] == vtL[i]) b[i] = 0; else b[i] = (vtC[i] - vtO[i]) / (vtH[i] - vtL[i]); }
+      vtSma(b, 14, v);
+      return true;
+   }
+   if(id == "fisher")
+   {
+      double h2[], hh[], ll[]; vtHl2(h2); vtHighest(h2, 9, hh); vtLowest(h2, 9, ll); double x = 0, f = 0;
+      for(int i = 0; i < L; i++)
+      {
+         if(!vtOk(hh[i])) continue;
+         double r = 0; if(hh[i] != ll[i]) r = (h2[i] - ll[i]) / (hh[i] - ll[i]) - 0.5;
+         x = MathMax(-0.999, MathMin(0.999, 0.66 * r + 0.67 * x));
+         f = 0.5 * MathLog((1 + x) / (1 - x)) + 0.5 * f; v[i] = f;
+      }
+      return true;
+   }
+   if(id == "mass")
+   {
+      double r[], e1[], e2[], q[]; vtNul(r, L); vtNul(q, L);
+      for(int i = 0; i < L; i++) r[i] = vtH[i] - vtL[i];
+      vtEma(r, 9, e1); vtEma(e1, 9, e2);
+      for(int i = 0; i < L; i++) if(vtOk(e1[i]) && vtOk(e2[i]) && e2[i] != 0) q[i] = e1[i] / e2[i];
+      vtSum(q, 25, v);
+      return true;
+   }
+   if(id == "chop")
+   {
+      double trr[], t[], hh[], ll[]; vtTrueRange(trr); vtSum(trr, 14, t); vtHighest(vtH, 14, hh); vtLowest(vtL, 14, ll);
+      for(int i = 0; i < L; i++) if(vtOk(t[i]) && vtOk(hh[i]) && hh[i] > ll[i] && t[i] > 0) v[i] = 100 * MathLog10(t[i] / (hh[i] - ll[i])) / MathLog10(14.0);
+      return true;
+   }
+   if(id == "chopzone")
+   {
+      double e[], hh[], ll[]; vtEma(vtC, 34, e); vtHighest(vtH, 30, hh); vtLowest(vtL, 30, ll);
+      for(int i = 1; i < L; i++)
+      {
+         if(!vtOk(e[i]) || !vtOk(e[i - 1]) || !vtOk(hh[i]) || hh[i] == ll[i]) continue;
+         double avg = (vtH[i] + vtL[i] + vtC[i]) / 3; double rng = 25 / (hh[i] - ll[i]) * ll[i]; double y = (e[i - 1] - e[i]) / avg * rng;
+         v[i] = -MathArctan(y) * 180 / M_PI;
+      }
+      return true;
+   }
+   if(id == "hv")
+   {
+      double r[], sd[]; vtNul(r, L);
+      for(int i = 1; i < L; i++) if(vtC[i - 1] > 0 && vtC[i] > 0) r[i] = MathLog(vtC[i] / vtC[i - 1]);
+      vtStdev(r, 10, sd);
+      for(int i = 0; i < L; i++) if(vtOk(sd[i])) v[i] = sd[i] * MathSqrt(252.0) * 100;
+      return true;
+   }
+   if(id == "corr")
+   {
+      int n = 20;
+      for(int i = n - 1; i < L; i++)
+      {
+         double sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0;
+         for(int j = 0; j < n; j++) { double x = j; double y = vtC[i - n + 1 + j]; sx += x; sy += y; sxx += x * x; syy += y * y; sxy += x * y; }
+         double d = MathSqrt((n * sxx - sx * sx) * (n * syy - sy * sy));
+         if(d == 0) v[i] = 0; else v[i] = (n * sxy - sx * sy) / d;
+      }
+      return true;
+   }
+   if(id == "rvolx")
+   {
+      double sd[], up[], dn[], u[], d[]; vtStdev(vtC, 10, sd); vtNul(up, L); vtNul(dn, L);
+      for(int i = 1; i < L; i++)
+      {
+         if(!vtOk(sd[i])) continue;
+         if(vtC[i] > vtC[i - 1]) up[i] = sd[i]; else up[i] = 0;
+         if(vtC[i] <= vtC[i - 1]) dn[i] = sd[i]; else dn[i] = 0;
+      }
+      vtRma(up, 14, u); vtRma(dn, 14, d);
+      for(int i = 0; i < L; i++) if(vtOk(u[i]) && vtOk(d[i]) && (u[i] + d[i]) != 0) v[i] = 100 * u[i] / (u[i] + d[i]);
+      return true;
+   }
+   return false;
+}
+
+//--- cumulative lines (rising / falling over N bars)
+bool vtSlopeSeries(string id, double &v[])
+{
+   int L = vtN; vtNul(v, L);
+   if(id == "adl") { vtAdl(v); return true; }
+   if(id == "obv")
+   {
+      double acc = 0;
+      for(int i = 0; i < L; i++)
+      {
+         if(i > 0) { if(vtC[i] > vtC[i - 1]) acc += vtV[i]; else if(vtC[i] < vtC[i - 1]) acc -= vtV[i]; }
+         v[i] = acc;
+      }
+      return true;
+   }
+   if(id == "pvt")
+   {
+      double acc = 0;
+      for(int i = 0; i < L; i++)
+      {
+         if(i > 0 && vtC[i - 1] != 0) acc += vtV[i] * (vtC[i] - vtC[i - 1]) / vtC[i - 1];
+         v[i] = acc;
+      }
+      return true;
+   }
+   if(id == "asi")
+   {
+      double acc = 0; double T = 0.5;
+      for(int i = 0; i < L; i++)
+      {
+         if(i == 0) { v[i] = 0; continue; }
+         double A = MathAbs(vtH[i] - vtC[i - 1]); double B = MathAbs(vtL[i] - vtC[i - 1]); double C = MathAbs(vtH[i] - vtL[i]);
+         double D = MathAbs(vtC[i - 1] - vtO[i - 1]); double K = MathMax(A, B); double R;
+         if(A >= B && A >= C) R = A - 0.5 * B + 0.25 * D;
+         else if(B >= A && B >= C) R = B - 0.5 * A + 0.25 * D;
+         else R = C + 0.25 * D;
+         if(R != 0) acc += 50 * (((vtC[i] - vtC[i - 1]) + 0.5 * (vtC[i] - vtO[i]) + 0.25 * (vtC[i - 1] - vtO[i - 1])) / R) * (K / T);
+         v[i] = acc;
+      }
+      return true;
+   }
+   return false;
+}
+
+//--- two-line indicators (cross rules). a = first line, b = second line
+void vtTsi(int first, int second, int sig, double &a[], double &b[])
+{
+   int L = vtN; double m[], am[], x1[], x2[], y1[], y2[]; vtNul(m, L); vtNul(am, L); vtNul(a, L);
+   for(int i = 1; i < L; i++) { m[i] = vtC[i] - vtC[i - 1]; am[i] = MathAbs(m[i]); }
+   vtEma(m, first, x1); vtEma(x1, second, x2); vtEma(am, first, y1); vtEma(y1, second, y2);
+   for(int i = 0; i < L; i++) if(vtOk(x2[i]) && vtOk(y2[i])) { if(y2[i] == 0) a[i] = 0; else a[i] = 100 * x2[i] / y2[i]; }
+   vtEma(a, sig, b);
+}
+bool vtCrossSeries(string id, string vs, double &a[], double &b[])
+{
+   int L = vtN; vtNul(a, L); vtNul(b, L);
+   if(id == "klinger")
+   {
+      double vf[]; vtNul(vf, L); int trend = 0; double cm = 0, pdm = 0;
+      for(int i = 0; i < L; i++)
+      {
+         if(i == 0) { pdm = vtH[i] - vtL[i]; continue; }
+         int t = -1; if((vtH[i] + vtL[i] + vtC[i]) > (vtH[i - 1] + vtL[i - 1] + vtC[i - 1])) t = 1;
+         double dm = vtH[i] - vtL[i];
+         if(t == trend) cm = cm + dm; else cm = pdm + dm;
+         trend = t; pdm = dm;
+         if(cm == 0) vf[i] = 0; else vf[i] = vtV[i] * MathAbs(2 * dm / cm - 1) * t * 100;
+      }
+      double e34[], e55[], k[]; vtEma(vf, 34, e34); vtEma(vf, 55, e55); vtNul(k, L);
+      for(int i = 0; i < L; i++) if(vtOk(e34[i]) && vtOk(e55[i])) k[i] = e34[i] - e55[i];
+      vtEma(k, 13, b);
+      for(int i = 0; i < L; i++) a[i] = k[i];
+      return true;
+   }
+   if(id == "kst")
+   {
+      double r10[], r15[], r20[], r30[], s1[], s2[], s3[], s4[]; vtNul(r10, L); vtNul(r15, L); vtNul(r20, L); vtNul(r30, L);
+      for(int i = 0; i < L; i++)
+      {
+         if(i >= 10 && vtC[i - 10] != 0) r10[i] = 100 * (vtC[i] - vtC[i - 10]) / vtC[i - 10];
+         if(i >= 15 && vtC[i - 15] != 0) r15[i] = 100 * (vtC[i] - vtC[i - 15]) / vtC[i - 15];
+         if(i >= 20 && vtC[i - 20] != 0) r20[i] = 100 * (vtC[i] - vtC[i - 20]) / vtC[i - 20];
+         if(i >= 30 && vtC[i - 30] != 0) r30[i] = 100 * (vtC[i] - vtC[i - 30]) / vtC[i - 30];
+      }
+      vtSma(r10, 10, s1); vtSma(r15, 10, s2); vtSma(r20, 10, s3); vtSma(r30, 15, s4);
+      for(int i = 0; i < L; i++) if(vtOk(s1[i]) && vtOk(s2[i]) && vtOk(s3[i]) && vtOk(s4[i])) a[i] = s1[i] + 2 * s2[i] + 3 * s3[i] + 4 * s4[i];
+      vtSma(a, 9, b);
+      return true;
+   }
+   if(id == "tsi") { vtTsi(25, 13, 13, a, b); return true; }
+   if(id == "smi") { vtTsi(20, 5, 5, a, b); return true; }
+   if(id == "rvgi")
+   {
+      double n1[], d1[], sn[], sd[], sa[], sb[]; vtNul(n1, L); vtNul(d1, L); vtNul(sn, L); vtNul(sd, L);
+      double co[], hl[]; vtNul(co, L); vtNul(hl, L);
+      for(int i = 0; i < L; i++) { co[i] = vtC[i] - vtO[i]; hl[i] = vtH[i] - vtL[i]; }
+      for(int i = 3; i < L; i++) { n1[i] = (co[i] + 2 * co[i - 1] + 2 * co[i - 2] + co[i - 3]) / 6; d1[i] = (hl[i] + 2 * hl[i - 1] + 2 * hl[i - 2] + hl[i - 3]) / 6; }
+      vtSma(n1, 10, sa); vtSma(d1, 10, sb);
+      for(int i = 0; i < L; i++) if(vtOk(sa[i]) && vtOk(sb[i]) && sb[i] != 0) a[i] = sa[i] / sb[i];
+      for(int i = 3; i < L; i++) if(vtOk(a[i]) && vtOk(a[i - 1]) && vtOk(a[i - 2]) && vtOk(a[i - 3])) b[i] = (a[i] + 2 * a[i - 1] + 2 * a[i - 2] + a[i - 3]) / 6;
+      return true;
+   }
+   if(id == "vortex")
+   {
+      double vp[], vm[], tr[], trs[], sp[], sm[]; vtNul(vp, L); vtNul(vm, L); vtTrueRange(trs); vtNul(tr, L);
+      for(int i = 1; i < L; i++) { vp[i] = MathAbs(vtH[i] - vtL[i - 1]); vm[i] = MathAbs(vtL[i] - vtH[i - 1]); tr[i] = trs[i]; }
+      double tsum[]; vtSum(tr, 14, tsum); vtSum(vp, 14, sp); vtSum(vm, 14, sm);
+      for(int i = 0; i < L; i++) if(vtOk(sp[i]) && vtOk(tsum[i]) && tsum[i] != 0) { a[i] = sp[i] / tsum[i]; b[i] = sm[i] / tsum[i]; }
+      return true;
+   }
+   if(id == "dmi")
+   {
+      double pdm[], mdm[], tr[], trs[], rp[], rm[], rt[]; vtNul(pdm, L); vtNul(mdm, L); vtNul(tr, L); vtTrueRange(trs);
+      for(int i = 1; i < L; i++)
+      {
+         double u = vtH[i] - vtH[i - 1]; double d = vtL[i - 1] - vtL[i];
+         if(u > d && u > 0) pdm[i] = u; else pdm[i] = 0;
+         if(d > u && d > 0) mdm[i] = d; else mdm[i] = 0;
+         tr[i] = trs[i];
+      }
+      vtRma(pdm, 14, rp); vtRma(mdm, 14, rm); vtRma(tr, 14, rt);
+      for(int i = 0; i < L; i++) if(vtOk(rp[i]) && vtOk(rt[i]) && rt[i] != 0) { a[i] = 100 * rp[i] / rt[i]; b[i] = 100 * rm[i] / rt[i]; }
+      return true;
+   }
+   if(id == "fisher_x")
+   {
+      double f[]; vtLevelSeries("fisher", f);
+      for(int i = 0; i < L; i++) { a[i] = f[i]; if(i > 0) b[i] = f[i - 1]; }
+      return true;
+   }
+   if(id == "maema_cross")
+   {
+      int pa = 9, pb = 21; int sl = StringFind(vs, "/");
+      if(sl > 0) { pa = (int)StringToInteger(StringSubstr(vs, 0, sl)); pb = (int)StringToInteger(StringSubstr(vs, sl + 1)); }
+      if(pa <= 1) pa = 9; if(pb <= 1) pb = 21;
+      vtSma(vtC, pa, a); vtEma(vtC, pb, b);
+      return true;
+   }
+   return false;
+}
+
+//--- trend systems with state
+void vtSuperTrend(int period, double mult, double &st[], double &dir[])
+{
+   int L = vtN; double trr[], atr[], h2[]; vtTrueRange(trr); vtRma(trr, period, atr); vtHl2(h2); vtNul(st, L); vtNul(dir, L);
+   double fu = EMPTY_VALUE, fl = EMPTY_VALUE; int d = 1;
+   for(int i = 0; i < L; i++)
+   {
+      if(!vtOk(atr[i])) continue;
+      double bu = h2[i] + mult * atr[i]; double bl = h2[i] - mult * atr[i]; double pc = vtC[i]; if(i > 0) pc = vtC[i - 1];
+      if(fu == EMPTY_VALUE || bu < fu || pc > fu) fu = bu;
+      if(fl == EMPTY_VALUE || bl > fl || pc < fl) fl = bl;
+      if(d == 1 && vtC[i] < fl) d = -1; else if(d == -1 && vtC[i] > fu) d = 1;
+      dir[i] = d; if(d == 1) st[i] = fl; else st[i] = fu;
+   }
+}
+void vtPsar(double step, double maxStep, double &o[], double &dir[])
+{
+   int n = vtN; vtNul(o, n); vtNul(dir, n); if(n < 2) return;
+   bool bull = (vtC[1] >= vtC[0]); double af = step; double ep = vtL[0]; double sar = vtH[0];
+   if(bull) { ep = vtH[0]; sar = vtL[0]; }
+   for(int i = 1; i < n; i++)
+   {
+      sar = sar + af * (ep - sar);
+      if(bull)
+      {
+         double lo2 = vtL[i - 1]; if(i > 1) lo2 = vtL[i - 2];
+         sar = MathMin(sar, MathMin(vtL[i - 1], lo2));
+         if(vtL[i] < sar) { bull = false; sar = MathMax(ep, vtH[i]); ep = vtL[i]; af = step; }
+         else if(vtH[i] > ep) { ep = vtH[i]; af = MathMin(af + step, maxStep); }
+      }
+      else
+      {
+         double hi2 = vtH[i - 1]; if(i > 1) hi2 = vtH[i - 2];
+         sar = MathMax(sar, MathMax(vtH[i - 1], hi2));
+         if(vtH[i] > sar) { bull = true; sar = MathMin(ep, vtL[i]); ep = vtH[i]; af = step; }
+         else if(vtL[i] < ep) { ep = vtL[i]; af = MathMin(af + step, maxStep); }
+      }
+      o[i] = sar; if(bull) dir[i] = 1; else dir[i] = -1;
+   }
+}
+int vtDirRule(double &dir[], int op, int minI)
+{
+   int i = vtN - 1; double d = dir[i]; if(!vtOk(d)) return -1;
+   if(op == 2) return vtB(d == 1);
+   if(op == 3) return vtB(d == -1);
+   if(i < minI || !vtOk(dir[i - 1])) return -1;
+   if(op == 0) return vtB(d == 1 && dir[i - 1] == -1);
+   return vtB(d == -1 && dir[i - 1] == 1);
+}
+
+//--- the one entry point the Expert Advisor calls. op = index of the rule in the app's list.
+int VT_Eval(string id, int op, double val, string vs)
+{
+   int L = vtN; if(L < 60) return -1;
+   double a[], b[], v[];
+   if(vtMaSeries(id, (int)MathMax(2.0, MathRound(val)), v)) return vtOverlayRule(v, op);
+   if(vtLevelSeries(id, v)) return vtLevelRule(v, op, val);
+   if(vtSlopeSeries(id, v)) return vtSlopeRule(v, op, val);
+   if(vtCrossSeries(id, vs, a, b)) return vtCrossRule(a, b, op);
+   if(id == "netvol")
+   {
+      int i = L - 1; if(i < 1) return -1;
+      double x = 0; if(vtC[i] > vtC[i - 1]) x = vtV[i]; else if(vtC[i] < vtC[i - 1]) x = -vtV[i];
+      if(op == 0) return vtB(x > 0);
+      return vtB(x < 0);
+   }
+   if(id == "machannel" || id == "envelope")
+   {
+      double u[], lo[], m[]; vtNul(u, L); vtNul(lo, L);
+      if(id == "machannel") { double hs[], ls[]; vtSma(vtH, 20, hs); vtSma(vtL, 20, ls); for(int i = 0; i < L; i++) { u[i] = hs[i]; lo[i] = ls[i]; } }
+      else
+      {
+         double k = 2.5; if(val > 0) k = val; k = k / 100; vtSma(vtC, 20, m);
+         for(int i = 0; i < L; i++) if(vtOk(m[i])) { u[i] = m[i] * (1 + k); lo[i] = m[i] * (1 - k); }
+      }
+      int i = L - 1; if(!vtOk(u[i])) return -1;
+      if(op == 0) return vtB(vtC[i] > u[i]);
+      return vtB(vtC[i] < lo[i]);
+   }
+   if(id == "supertrend") { double st[]; vtSuperTrend(10, 3.0, st, v); return vtDirRule(v, op, 1); }
+   if(id == "psar") { double sr[]; vtPsar(0.02, 0.2, sr, v); return vtDirRule(v, op, 2); }
+   if(id == "cks")
+   {
+      double trr[], atr[], hh[], ll[], fh[], fl[], sh[], lg[]; vtTrueRange(trr); vtRma(trr, 10, atr); vtHighest(vtH, 10, hh); vtLowest(vtL, 10, ll); vtNul(fh, L); vtNul(fl, L);
+      for(int i = 0; i < L; i++) if(vtOk(hh[i]) && vtOk(atr[i])) { fh[i] = hh[i] - 1 * atr[i]; fl[i] = ll[i] + 1 * atr[i]; }
+      vtHighest(fh, 9, sh); vtLowest(fl, 9, lg);
+      int i = L - 1; if(i < 1) return -1;
+      if(op == 0) { if(!vtOk(sh[i]) || !vtOk(sh[i - 1])) return -1; return vtB(vtC[i - 1] <= sh[i - 1] && vtC[i] > sh[i]); }
+      if(!vtOk(lg[i]) || !vtOk(lg[i - 1])) return -1;
+      return vtB(vtC[i - 1] >= lg[i - 1] && vtC[i] < lg[i]);
+   }
+   if(id == "ichimoku")
+   {
+      double ten[], kij[], spb[], h9[], l9[], h26[], l26[], h52[], l52[]; vtHighest(vtH, 9, h9); vtLowest(vtL, 9, l9); vtHighest(vtH, 26, h26); vtLowest(vtL, 26, l26); vtHighest(vtH, 52, h52); vtLowest(vtL, 52, l52);
+      vtNul(ten, L); vtNul(kij, L); vtNul(spb, L);
+      for(int i = 0; i < L; i++)
+      {
+         if(vtOk(h9[i])) ten[i] = (h9[i] + l9[i]) / 2;
+         if(vtOk(h26[i])) kij[i] = (h26[i] + l26[i]) / 2;
+         if(vtOk(h52[i])) spb[i] = (h52[i] + l52[i]) / 2;
+      }
+      if(op >= 2) return vtCrossRule(ten, kij, op - 2);
+      int i = L - 1; int sh = 26; if(i < sh) return -1;
+      double ta = EMPTY_VALUE; if(vtOk(ten[i - sh]) && vtOk(kij[i - sh])) ta = (ten[i - sh] + kij[i - sh]) / 2;
+      double tb = spb[i - sh];
+      if(!vtOk(ta) || !vtOk(tb)) return -1;
+      if(op == 0) return vtB(vtC[i] > MathMax(ta, tb));
+      return vtB(vtC[i] < MathMin(ta, tb));
+   }
+   if(id == "alligator")
+   {
+      double h2[], r13[], r8[], r5[], st[]; vtHl2(h2); vtRma(h2, 13, r13); vtRma(h2, 8, r8); vtRma(h2, 5, r5); vtNul(st, L);
+      for(int i = 0; i < L; i++)
+      {
+         double jaw = EMPTY_VALUE, teeth = EMPTY_VALUE, lips = EMPTY_VALUE;
+         if(i >= 8) jaw = r13[i - 8];
+         if(i >= 5) teeth = r8[i - 5];
+         if(i >= 3) lips = r5[i - 3];
+         if(vtOk(jaw) && vtOk(teeth) && vtOk(lips))
+         {
+            if(lips > teeth && teeth > jaw) st[i] = 1; else if(lips < teeth && teeth < jaw) st[i] = -1; else st[i] = 0;
+         }
+      }
+      int i = L - 1; double s = st[i]; if(!vtOk(s)) return -1;
+      if(op == 0) return vtB(s == 1);
+      if(op == 1) return vtB(s == -1);
+      if(i < 1 || !vtOk(st[i - 1])) return -1;
+      if(op == 2) return vtB(s == 1 && st[i - 1] != 1);
+      return vtB(s == -1 && st[i - 1] != -1);
+   }
+   if(id == "fractal")
+   {
+      int i = L - 1; if(i < 4) return -1;
+      if(op == 0) return vtB(vtL[i - 2] < vtL[i - 4] && vtL[i - 2] < vtL[i - 3] && vtL[i - 2] < vtL[i - 1] && vtL[i - 2] < vtL[i]);
+      return vtB(vtH[i - 2] > vtH[i - 4] && vtH[i - 2] > vtH[i - 3] && vtH[i - 2] > vtH[i - 1] && vtH[i - 2] > vtH[i]);
+   }
+   if(id == "zigzag")
+   {
+      double dd = 5; if(val > 0) dd = val; dd = dd / 100;
+      int dir = 0; double extH = vtH[0], extL = vtL[0]; bool lo = false, hi = false;
+      for(int i = 1; i < L; i++)
+      {
+         lo = false; hi = false;
+         if(dir == 0)
+         {
+            extH = MathMax(extH, vtH[i]); extL = MathMin(extL, vtL[i]);
+            if(vtL[i] <= extH * (1 - dd)) { dir = -1; hi = true; extL = vtL[i]; }
+            else if(vtH[i] >= extL * (1 + dd)) { dir = 1; lo = true; extH = vtH[i]; }
+         }
+         else if(dir == 1)
+         {
+            if(vtH[i] > extH) extH = vtH[i];
+            if(vtL[i] <= extH * (1 - dd)) { hi = true; dir = -1; extL = vtL[i]; }
+         }
+         else
+         {
+            if(vtL[i] < extL) extL = vtL[i];
+            if(vtH[i] >= extL * (1 + dd)) { lo = true; dir = 1; extH = vtH[i]; }
+         }
+      }
+      if(op == 0) return vtB(lo);
+      return vtB(hi);
+   }
+   return -1;
+}
+`;
 
   const api = {
     ids: ORDER.slice(),
@@ -499,7 +1283,7 @@
     // entries for the builder's INDICATORS list
     list: () => ORDER.map(id => { const d = DEFS[id]; return { id, label: d.label, ops: d.ops.slice(), placeholder: d.ph, unit: d.unit || '', novalue: !!d.novalue, ext: true }; }),
     help: () => ORDER.reduce((o, id) => { o[id] = DEFS[id].help; return o; }, {}),
-    build, cacheKey, evalAt, describe, chartOf, pine,
+    build, cacheKey, evalAt, describe, chartOf, pine, mql5, mqlArgs, mql5Lib: () => MQL5_LIB,
     _h: { sma, ema, rma, wma, stdev, highest, lowest, rsiOf, almaOf, lsmaOf, hullOf, supertrend, psar }
   };
   root.VT_EXT = api;

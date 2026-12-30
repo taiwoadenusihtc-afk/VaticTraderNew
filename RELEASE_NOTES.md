@@ -1,3 +1,46 @@
+# v12.10: MT5 and Pine export now work for all 55 newer indicators
+
+Deploy: replace public/index.html and server/indicators_ext.js. No schema change. (tools/ and tests/ are for development.)
+
+What changed
+- MT5 (MQL5) export: every one of the 140 rules from the 55 newer indicators now exports as real code. Before, they exported as a rule that was always false. The Expert Advisor now carries one library block (about 700 lines) that computes the indicator from the last 1,500 closed bars and reads the rule on the last closed bar, once per new bar. It uses tick volume; the comment at the top says how to switch to real volume.
+- Pine export: Accumulative Swing Index, Connors RSI and Zig Zag now export as real code. All 140 rules now have real Pine code.
+- Removed the Arabic sentence I had added to the Templates banner in v12.9. The banner is back to its original text in both languages.
+
+How it was checked
+- MQL5: the library was compiled as C++ through a thin shim and compared with the app's own indicator code on 900 synthetic bars, every indicator and every operator, at 771 cut-off points for the signal rules and every 7th bar for the rest: 84,246 comparisons, 0 mismatches. Every rule came out true at least once. Run tests/mql5/run.sh (needs g++ and node) to repeat it.
+- Export from the app: all 140 rules generate Pine and MQL5 with no placeholder and no error; a multi-condition strategy mixing old and new indicators generates correctly; the existing test suites still pass (2,515 indicator checks).
+
+What this does NOT prove
+- I could not run MetaEditor or TradingView here. The MQL5 library follows MQL5 syntax and compiles as C++ in the shared subset, but it has not been compiled in MetaEditor. Pine has not been compiled in TradingView. Expect to fix a small syntax message or two on first compile, and tell me what it says.
+- MT5 and TradingView use their own volume and data, so values can differ slightly from the app. Recursive averages in MT5 start from the last 1,500 bars, so the first digits can differ from a longer backtest.
+- Connors RSI in Pine uses a loop that mirrors the app; its first 100 bars are blank, like the app.
+- As before, the MT5 entry is evaluated once per new bar and stays true for the rest of that bar.
+
+# v12.9: 25 more ready-made strategies using the newer indicators
+
+Deploy: replace public/index.html only. No server or schema change. The 788 existing templates are byte-identical (checked by comparing the full template list before and after); the library is now 813.
+
+What is new
+- 25 strategies added to the "Real-data tested" group (46 in total there), built on SuperTrend, DMI + ADX, KST, TSI, Williams Alligator, Williams Fractal + RSI, Chande Momentum, and Bollinger %B. US500 (6), NAS100 (6), EUR/USD (3), GBP/USD (3), XAU/USD (3), BTC/USD (4). Daily chart, long only.
+- Every card states its own numbers (design years, unseen years, costs doubled, a plain "above the 200-day average" baseline with the same exits) and says whether it BEAT the baseline or only MATCHED it.
+- The Templates banner now mentions the newer-indicator versions. The Arabic sentence was written by me and is unreviewed.
+
+How they were tested (real data, the app's own engine and cost model)
+- 194 candidate rules were built from the newer indicators and run on real history: Oanda 2005-2020 (S&P 500, Nasdaq 100, EUR/USD, GBP/USD, gold) and Bitstamp BTC/USD 2013-2025. Design on the early years, then the later years, then costs doubled.
+- The survivors were run on a third dataset: about 490 US stocks, 2013 to Feb 2018.
+
+What the tests found (read this before trusting any card)
+- Dip-buy rules (Bollinger %B below 0.1, Chande Momentum below -50, Fractal low + RSI below 45) beat the baseline modestly, in both periods, on the six markets pooled and on the stocks. Each is a small edge, not a large one.
+- Trend-style rules (SuperTrend, DMI + ADX, KST, TSI, Alligator) did NOT beat the baseline on US stocks. They matched it. They are offered as different ways to enter the same trend, and each card says so.
+- Failed and left out: every short version, the Envelope breakout (only fires on 2 markets), Relative Volatility (too few trades), Connors RSI, Stochastic RSI, Ichimoku, Parabolic SAR, Hull/ALMA/TEMA/LSMA/McGinley price-cross entries and others that did not clear the bar. Trend rules on EUR/USD and GBP/USD lost or broke even and are not offered there. Dip buys on BTC/USD failed and are not offered.
+- Single stocks are not offered as templates: three to ten trades per stock is noise.
+
+Limits
+- The shortlist was narrowed using the later years and the stock results, so those numbers are no longer fully unseen. The per-market figures on each card are additionally chosen because that market was profitable in both periods, so they flatter the rule. Trade counts per card are 32 to 95.
+- Daily bars only. Stops and targets use the app's fill rules; real fills will differ. Past results do not promise future ones.
+- The research scripts and result files are in research/ (cands2.js, exp8.js, exp9.js, gen2.js, mkblock2.js, search2.json, stocks4.json).
+
 # v12.8: 55 more indicators in the strategy builder
 
 Deploy: replace public/index.html and server/server.js, and add server/indicators_ext.js. No schema change. Keep your server/brokers_ext.js.

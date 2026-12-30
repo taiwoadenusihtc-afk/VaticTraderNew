@@ -1,0 +1,338 @@
+{
+ "rvolx35|sl2.5|r2|S": {
+  "stocks": 489,
+  "n": 936,
+  "exp": 0.366,
+  "pf": 1.71,
+  "win": 0.48,
+  "pctPos": 0.6
+ },
+ "rvolx35|sl2.5|r2|T": {
+  "stocks": 489,
+  "n": 788,
+  "exp": 0.316,
+  "pf": 1.61,
+  "win": 0.47,
+  "pctPos": 0.55
+ },
+ "supertrend|ma200|k2.5|S": {
+  "stocks": 489,
+  "n": 2536,
+  "exp": 0.034,
+  "pf": 1.09,
+  "win": 0.39,
+  "pctPos": 0.46
+ },
+ "supertrend|ma200|k2.5|T": {
+  "stocks": 489,
+  "n": 2330,
+  "exp": 0.222,
+  "pf": 1.64,
+  "win": 0.43,
+  "pctPos": 0.61
+ },
+ "supertrend|ma200|k4|S": {
+  "stocks": 489,
+  "n": 2198,
+  "exp": 0.054,
+  "pf": 1.15,
+  "win": 0.37,
+  "pctPos": 0.5
+ },
+ "supertrend|ma200|k4|T": {
+  "stocks": 489,
+  "n": 2017,
+  "exp": 0.321,
+  "pf": 1.96,
+  "win": 0.44,
+  "pctPos": 0.61
+ },
+ "fractal-rsi|sl1.5|r2|S": {
+  "stocks": 489,
+  "n": 2302,
+  "exp": 0.144,
+  "pf": 1.24,
+  "win": 0.39,
+  "pctPos": 0.5
+ },
+ "fractal-rsi|sl1.5|r2|T": {
+  "stocks": 489,
+  "n": 2144,
+  "exp": 0.26,
+  "pf": 1.45,
+  "win": 0.43,
+  "pctPos": 0.62
+ },
+ "fractal-rsi|sl2.5|r1|S": {
+  "stocks": 489,
+  "n": 2013,
+  "exp": 0.115,
+  "pf": 1.26,
+  "win": 0.56,
+  "pctPos": 0.53
+ },
+ "fractal-rsi|sl2.5|r1|T": {
+  "stocks": 489,
+  "n": 1855,
+  "exp": 0.193,
+  "pf": 1.49,
+  "win": 0.6,
+  "pctPos": 0.62
+ },
+ "dmi-adx|ma200|k2.5|S": {
+  "stocks": 489,
+  "n": 2327,
+  "exp": 0.051,
+  "pf": 1.13,
+  "win": 0.38,
+  "pctPos": 0.52
+ },
+ "dmi-adx|ma200|k2.5|T": {
+  "stocks": 489,
+  "n": 1996,
+  "exp": 0.29,
+  "pf": 1.88,
+  "win": 0.45,
+  "pctPos": 0.62
+ },
+ "dmi-adx|ma200|k4|S": {
+  "stocks": 489,
+  "n": 1830,
+  "exp": 0.088,
+  "pf": 1.25,
+  "win": 0.4,
+  "pctPos": 0.52
+ },
+ "dmi-adx|ma200|k4|T": {
+  "stocks": 489,
+  "n": 1591,
+  "exp": 0.328,
+  "pf": 2.01,
+  "win": 0.45,
+  "pctPos": 0.62
+ },
+ "tsi|ma200|k4|S": {
+  "stocks": 489,
+  "n": 2934,
+  "exp": 0.053,
+  "pf": 1.15,
+  "win": 0.38,
+  "pctPos": 0.48
+ },
+ "tsi|ma200|k4|T": {
+  "stocks": 489,
+  "n": 2680,
+  "exp": 0.308,
+  "pf": 1.93,
+  "win": 0.44,
+  "pctPos": 0.64
+ },
+ "kst|ma200|k2.5|S": {
+  "stocks": 489,
+  "n": 4047,
+  "exp": 0.021,
+  "pf": 1.05,
+  "win": 0.38,
+  "pctPos": 0.49
+ },
+ "kst|ma200|k2.5|T": {
+  "stocks": 489,
+  "n": 3897,
+  "exp": 0.218,
+  "pf": 1.63,
+  "win": 0.43,
+  "pctPos": 0.67
+ },
+ "kst|ma200|k4|S": {
+  "stocks": 489,
+  "n": 2791,
+  "exp": 0.054,
+  "pf": 1.15,
+  "win": 0.38,
+  "pctPos": 0.48
+ },
+ "kst|ma200|k4|T": {
+  "stocks": 489,
+  "n": 2606,
+  "exp": 0.29,
+  "pf": 1.84,
+  "win": 0.43,
+  "pctPos": 0.62
+ },
+ "alligator|ma200|k2.5|S": {
+  "stocks": 489,
+  "n": 4377,
+  "exp": 0.004,
+  "pf": 1.01,
+  "win": 0.38,
+  "pctPos": 0.46
+ },
+ "alligator|ma200|k2.5|T": {
+  "stocks": 489,
+  "n": 3823,
+  "exp": 0.271,
+  "pf": 1.82,
+  "win": 0.44,
+  "pctPos": 0.67
+ },
+ "zigzag5|sl1.5|r2|S": {
+  "stocks": 489,
+  "n": 5491,
+  "exp": 0.093,
+  "pf": 1.15,
+  "win": 0.37,
+  "pctPos": 0.51
+ },
+ "zigzag5|sl1.5|r2|T": {
+  "stocks": 489,
+  "n": 4937,
+  "exp": 0.174,
+  "pf": 1.29,
+  "win": 0.4,
+  "pctPos": 0.61
+ },
+ "cmo-50|sl1.5|r1|S": {
+  "stocks": 489,
+  "n": 4004,
+  "exp": 0.15,
+  "pf": 1.36,
+  "win": 0.59,
+  "pctPos": 0.62
+ },
+ "cmo-50|sl1.5|r1|T": {
+  "stocks": 489,
+  "n": 3771,
+  "exp": 0.107,
+  "pf": 1.25,
+  "win": 0.56,
+  "pctPos": 0.56
+ },
+ "bbpb0.1|sl2.5|r2|S": {
+  "stocks": 489,
+  "n": 2956,
+  "exp": 0.204,
+  "pf": 1.36,
+  "win": 0.42,
+  "pctPos": 0.6
+ },
+ "bbpb0.1|sl2.5|r2|T": {
+  "stocks": 489,
+  "n": 2712,
+  "exp": 0.319,
+  "pf": 1.61,
+  "win": 0.46,
+  "pctPos": 0.64
+ },
+ "bbpb0|sl2.5|r1|S": {
+  "stocks": 489,
+  "n": 2655,
+  "exp": 0.135,
+  "pf": 1.32,
+  "win": 0.57,
+  "pctPos": 0.57
+ },
+ "bbpb0|sl2.5|r1|T": {
+  "stocks": 489,
+  "n": 2331,
+  "exp": 0.15,
+  "pf": 1.36,
+  "win": 0.58,
+  "pctPos": 0.6
+ },
+ "BASE|trend|k2.5|S": {
+  "stocks": 489,
+  "n": 10669,
+  "exp": 0.099,
+  "pf": 1.29,
+  "win": 0.41,
+  "pctPos": 0.63
+ },
+ "BASE|trend|k2.5|T": {
+  "stocks": 489,
+  "n": 9239,
+  "exp": 0.233,
+  "pf": 1.67,
+  "win": 0.43,
+  "pctPos": 0.75
+ },
+ "BASE|trend|k4|S": {
+  "stocks": 489,
+  "n": 4550,
+  "exp": 0.14,
+  "pf": 1.42,
+  "win": 0.42,
+  "pctPos": 0.63
+ },
+ "BASE|trend|k4|T": {
+  "stocks": 489,
+  "n": 4055,
+  "exp": 0.35,
+  "pf": 2.09,
+  "win": 0.46,
+  "pctPos": 0.73
+ },
+ "BASE|rev|sl1.5|r1|S": {
+  "stocks": 489,
+  "n": 25896,
+  "exp": 0.055,
+  "pf": 1.12,
+  "win": 0.54,
+  "pctPos": 0.62
+ },
+ "BASE|rev|sl1.5|r1|T": {
+  "stocks": 489,
+  "n": 24160,
+  "exp": 0.089,
+  "pf": 1.2,
+  "win": 0.55,
+  "pctPos": 0.69
+ },
+ "BASE|rev|sl1.5|r2|S": {
+  "stocks": 489,
+  "n": 15109,
+  "exp": 0.116,
+  "pf": 1.19,
+  "win": 0.38,
+  "pctPos": 0.64
+ },
+ "BASE|rev|sl1.5|r2|T": {
+  "stocks": 489,
+  "n": 14233,
+  "exp": 0.2,
+  "pf": 1.34,
+  "win": 0.41,
+  "pctPos": 0.73
+ },
+ "BASE|rev|sl2.5|r1|S": {
+  "stocks": 489,
+  "n": 12100,
+  "exp": 0.086,
+  "pf": 1.19,
+  "win": 0.55,
+  "pctPos": 0.64
+ },
+ "BASE|rev|sl2.5|r1|T": {
+  "stocks": 489,
+  "n": 11568,
+  "exp": 0.153,
+  "pf": 1.37,
+  "win": 0.58,
+  "pctPos": 0.72
+ },
+ "BASE|rev|sl2.5|r2|S": {
+  "stocks": 489,
+  "n": 6971,
+  "exp": 0.152,
+  "pf": 1.26,
+  "win": 0.41,
+  "pctPos": 0.62
+ },
+ "BASE|rev|sl2.5|r2|T": {
+  "stocks": 489,
+  "n": 6814,
+  "exp": 0.29,
+  "pf": 1.55,
+  "win": 0.46,
+  "pctPos": 0.71
+ }
+}
